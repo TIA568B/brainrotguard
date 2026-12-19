@@ -1,0 +1,31 @@
+# PROD. Project name: kidsafe-prod. Own image, volume and network; never shares anything with staging.
+# Run through the scripts here, or: docker compose -p kidsafe-prod -f prod/docker-compose.prod.yml --env-file prod/.env up -d
+services:
+  app:
+    build: ${REPO_DIR:?set REPO_DIR}
+    image: kidsafe-prod:local
+    container_name: kidsafe-prod
+    restart: unless-stopped
+    user: "999:999"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:8080:8080"        # tailscale serve --https=10000 proxies to this
+    env_file: .env
+    environment:
+      - BRG_HTTPS_ONLY=1
+      - BRG_FORWARDED_ALLOW_IPS=172.31.40.1   # the bridge gateway = how the host proxy appears to the container
+    volumes:
+      - kidsafe_prod_db:/app/db
+    networks: [prod]
+volumes:
+  kidsafe_prod_db:
+    name: kidsafe-prod-db
+networks:
+  prod:
+    name: kidsafe-prod-net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.31.40.0/24
+          gateway: 172.31.40.1

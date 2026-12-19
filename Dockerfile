@@ -13,4 +13,7 @@ COPY . .
 RUN useradd -r -u 999 -m -s /bin/false appuser && mkdir -p /app/db && chown -R appuser:appuser /app
 USER 999:999
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/static/favicon-32.png', timeout=4)" || exit 1
+
 CMD ["sh", "-c", "if [ -f /app/config.yaml ]; then exec python main.py -c /app/config.yaml; else exec python main.py; fi"]

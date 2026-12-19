@@ -17,3 +17,6 @@ security/reports/
 security/.venv/
 security/staging/data/
 .env
+prod/backups/
+prod/.env
+prod/.rollback*
