@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Rebuild reports/summary.json from scan outputs. Usage: summarize.py [sca|sast|dast]
 (the named scan gets last_run=now). Counts only: no finding text, no secret values."""
-import json, sys, datetime as dt
+import json, os, sys, datetime as dt
 from pathlib import Path
 
 SEC = Path(__file__).resolve().parent
-R = SEC / "reports"
+R = Path(os.environ.get("REPORTS") or SEC / "reports")
 R.mkdir(exist_ok=True)
 zero = lambda: {"critical": 0, "high": 0, "medium": 0, "low": 0}
 NORM = {"CRITICAL": "critical", "HIGH": "high", "MEDIUM": "medium", "MODERATE": "medium",
@@ -80,5 +80,8 @@ summary = {
     "last_run": last,
     "next_dast_run": next_dast(),
 }
+prev = load(R / "summary.json") or {}
+if "upstream_sync" in prev:          # owned by upstream_sync.sh; keep it across rescans
+    summary["upstream_sync"] = prev["upstream_sync"]
 (R / "summary.json").write_text(json.dumps(summary, indent=2))
 print(json.dumps(summary))

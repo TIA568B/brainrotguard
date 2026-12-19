@@ -1,5 +1,5 @@
 # Staging COPY of the app: own compose project, own volume, localhost-only port.
-# Never uses prod credentials: no Telegram token, synthetic/scrubbed data only.
+# Never uses prod credentials or Telegram access; synthetic/scrubbed data only.
 services:
   app:
     build: ${REPO_DIR:?}

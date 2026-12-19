@@ -105,3 +105,42 @@ These jobs are owned by Riker's main thread. Manage them there or with `kirocrew
 - No alert channel other than the dashboard bell (Telegram is not set up yet).
 - The DAST cron still scans staging only. Prod was never scanned actively, on purpose.
 - Gate state is in memory: a container restart only makes the child see a new problem.
+
+## Daily upstream sync (`security/upstream_sync.sh`)
+
+Keeps `kidsafe-toddler` up to date with `upstream` (GHJJ123/brainrotguard) behind scan gates. It never pushes, never rewrites history and never redeploys prod: you decide when to run `prod/update.sh`.
+
+1. `git fetch upstream`. If `upstream/main` is already in `kidsafe-toddler`, or equals `security/state/upstream_last.txt`, it records `up_to_date` and exits quietly. A head that was already judged `needs_review` (`security/state/upstream_checked.txt`) is not re-run.
+2. It creates a temporary git worktree under `$KIROCREW_SCRATCH` (or `~/.cache/kidsafe-upstream-sync` under cron), then a local branch `upstream-sync/<date>` = `kidsafe-toddler` + a merge of `upstream/main`. The prod checkout is not touched.
+3. Gates (all must pass):
+   - the merge has no conflicts;
+   - tests pass in Docker (`--network none`, 1 GB memory, image built from the merged `requirements.txt` only);
+   - `run_sca.sh` and `run_sast.sh` on the merged tree show 0 critical/high, and no more than the baseline in `reports/summary.json`;
+   - gitleaks finds no secrets, both in the incoming patches and in the merged tree.
+4. Red flags, on the incoming upstream diff only:
+   - new network hosts;
+   - dependency changes;
+   - `eval`/`exec`/`subprocess`/`base64`/`pickle`;
+   - auth/PIN/session/CSP files or lines;
+   - workflow files;
+   - Dockerfile/entrypoint/compose changes.
+5. Every gate green and no red flag: `kidsafe-toddler` is fast-forwarded to the sync branch, a ZAP baseline runs on staging, and the summary is refreshed. Otherwise the sync branch is left unmerged for you.
+6. The outcome is written to `security/reports/summary.json` under `upstream_sync`: `checked_at`, `upstream_head`, `status` (`up_to_date`, `merged`, `needs_review` or `failed`) and `notes`.
+7. The full report is in `security/reports/upstream/<date>.md`. It has the gates, red flags, incoming commits and diffstat.
+
+A lock file (`security/state/upstream_sync.lock`) stops two runs at once. The script prints one line (dashboard bell) only when something happened. It is silent when up to date.
+
+Cron: job `bc3d7abe`, `kidsafe-upstream-sync-daily`, 03:30 Europe/London, no LLM, 1 hour timeout. It runs after the 00:01 staging DAST.
+
+Review a `needs_review` sync:
+
+```
+cd /home/dc/KidSafe
+cat security/reports/upstream/<date>.md
+git log --oneline kidsafe-toddler..upstream-sync/<date>
+git diff kidsafe-toddler upstream-sync/<date>
+# accept:  git merge --ff-only upstream-sync/<date>      reject: git branch -D upstream-sync/<date>
+# to re-run the check for the same upstream head: rm security/state/upstream_checked.txt
+```
+
+The gate behaviour was tested on a scratch clone with fake upstream commits. A risky commit (adds `subprocess`, a new host and a new dependency) gave `needs_review` with 4 red flags, and its tests failed in the no-network container. A harmless commit gave `merged`.
