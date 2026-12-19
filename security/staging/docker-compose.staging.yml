@@ -1,0 +1,25 @@
+# Staging COPY of the app: own compose project, own volume, localhost-only port.
+# Never uses prod credentials: no Telegram token, synthetic/scrubbed data only.
+services:
+  app:
+    build: ${REPO_DIR:?}
+    image: kidsafe-staging:local
+    container_name: kidsafe-staging
+    restart: "no"
+    ports:
+      - "127.0.0.1:${STAGING_PORT:-18080}:8080"
+    environment:
+      - BRG_BOT_TOKEN=
+      - BRG_ADMIN_CHAT_ID=
+      - BRG_PIN=
+      - BRG_HTTPS_ONLY=0
+      - BRG_TODDLER_PROFILES=default
+    volumes:
+      - staging_db:/app/db
+    networks: [stg]
+volumes:
+  staging_db:
+    name: kidsafe-staging-db
+networks:
+  stg:
+    name: kidsafe-staging-net

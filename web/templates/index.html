@@ -6,7 +6,7 @@
 {% if error_message %}
 <div class="error-banner" id="error-banner">
     <span>{{ error_message }}</span>
-    <button class="error-dismiss" onclick="document.getElementById('error-banner').remove()">&times;</button>
+    <button class="error-dismiss" data-action="dismiss-error">&times;</button>
 </div>
 {% endif %}
 {% if schedule_info and not schedule_info.allowed %}
@@ -25,7 +25,7 @@
     {% set time_budget_pct = ((time_info.used_min / time_info.limit_min) * 100) if time_info.limit_min > 0 else 0 %}
     {% set time_budget_pct_clamped = [time_budget_pct, 100] | min %}
     {% set time_budget_hue = 120 - (time_budget_pct_clamped * 1.2) %}
-    <a href="/activity" class="time-budget {% if time_info.remaining_min < 15 %}time-budget-low{% endif %}" style="--time-budget-pct: {{ time_budget_pct_clamped }}%; --time-budget-fill: hsl({{ time_budget_hue }}, 72%, 46%);">
+    <a href="/activity" class="time-budget {% if time_info.remaining_min < 15 %}time-budget-low{% endif %}" data-style="--time-budget-pct: {{ time_budget_pct_clamped }}%; --time-budget-fill: hsl({{ time_budget_hue }}, 72%, 46%);">
         <div class="time-budget-summary">
             {% if time_info.exceeded %}
             <span class="time-budget-primary time-low">{{ t("No time remaining today") }}</span>
@@ -89,7 +89,7 @@
             {% if info.limit_min > 0 %}
             <span class="cat-card-right">
                 <span class="cat-card-time">{{ info.remaining_min | int }}<span class="cat-card-m">m</span></span>
-                <span class="cat-card-bar"><span class="cat-card-bar-fill" style="width:{{ ((info.remaining_min / info.limit_min) * 100) | int }}%"></span></span>
+                <span class="cat-card-bar"><span class="cat-card-bar-fill" data-style="width:{{ ((info.remaining_min / info.limit_min) * 100) | int }}%"></span></span>
             </span>
             {% endif %}
         </button>
@@ -110,7 +110,7 @@
         </button>
     </div>
     <div class="collapsible-section-body active-section-body" id="active-section-body">
-    <div class="video-grid" id="active-grid"{% if not active_row %} style="display:none"{% endif %}>
+    <div class="video-grid" id="active-grid"{% if not active_row %} data-style="display:none"{% endif %}>
         {% for video in active_row %}
         <a href="/watch/{{ video.video_id }}" class="video-card active-card" data-channel="{{ video.channel_id or video.channel_name }}" data-channel-id="{{ video.channel_id or '' }}" data-channel-name="{{ video.channel_name or '' }}" data-category="{{ video.category or 'fun' }}" data-video-id="{{ video.video_id }}">
             <span class="active-dismiss-btn" role="button" tabindex="0" aria-label="{{ t('Dismiss') }}" title="{{ t('Dismiss') }}">
@@ -127,7 +127,7 @@
                 <span class="category-badge category-{{ video.category }}">{{ cat_label(video.category, short=True) }}</span>
                 {% endif %}
                 {% if video.progress_seconds and video.duration %}
-                <span class="watch-progress"><span class="watch-progress-fill" style="width:{{ ((video.progress_seconds / video.duration) * 100) | round(0, 'common') | int }}%"></span></span>
+                <span class="watch-progress"><span class="watch-progress-fill" data-style="width:{{ ((video.progress_seconds / video.duration) * 100) | round(0, 'common') | int }}%"></span></span>
                 {% endif %}
             </div>
             <div class="video-info">
@@ -137,7 +137,7 @@
         </a>
         {% endfor %}
     </div>
-    <div class="empty-state active-empty-state" id="active-empty-state"{% if active_row %} style="display:none"{% endif %}>
+    <div class="empty-state active-empty-state" id="active-empty-state"{% if active_row %} data-style="display:none"{% endif %}>
         <p id="active-empty-title">{{ t("No videos yet") }}</p>
         <p class="empty-hint" id="active-empty-hint">{{ t("Videos you start will appear here") }}</p>
     </div>
@@ -168,7 +168,7 @@
                 <span class="category-badge category-{{ video.category }}">{{ cat_label(video.category, short=True) }}</span>
                 {% endif %}
                 {% if video.progress_seconds and video.duration %}
-                <span class="watch-progress"><span class="watch-progress-fill" style="width:{{ ((video.progress_seconds / video.duration) * 100) | round(0, 'common') | int }}%"></span></span>
+                <span class="watch-progress"><span class="watch-progress-fill" data-style="width:{{ ((video.progress_seconds / video.duration) * 100) | round(0, 'common') | int }}%"></span></span>
                 {% endif %}
             </div>
             <div class="video-info">
@@ -179,11 +179,11 @@
         {% endfor %}
     </div>
     {% if not autoload %}
-    <div class="show-more-wrap" id="show-more-wrap"{% if not has_more %} style="display:none"{% endif %}>
+    <div class="show-more-wrap" id="show-more-wrap"{% if not has_more %} data-style="display:none"{% endif %}>
         <button class="btn-primary show-more-btn" id="show-more-btn">{{ t("Show More") }}</button>
     </div>
     {% else %}
-    <div class="show-more-wrap auto-load-wrap" id="show-more-wrap"{% if not has_more %} style="display:none"{% endif %}>
+    <div class="show-more-wrap auto-load-wrap" id="show-more-wrap"{% if not has_more %} data-style="display:none"{% endif %}>
         <div class="auto-load-sentinel" id="show-more-sentinel" aria-hidden="true"></div>
         <span class="auto-load-status" id="show-more-status"></span>
     </div>
@@ -255,7 +255,7 @@
 </section>
 {% endif %}
 
-<script>
+<script nonce="{{ csp_nonce() }}">
 (function() {
     function shouldRefreshFromBackNav(event) {
         if (event && event.persisted) return true;
@@ -847,7 +847,7 @@
         var dur = v.duration ? '<span class="duration-badge">' + escapeHtml(formatDuration(v.duration)) + '</span>' : '';
         var catBadge = v.category ? '<span class="category-badge category-' + escapeHtml(v.category) + '">' + (v.category === 'edu' ? eduShortLabel : funShortLabel) + '</span>' : '';
         var progressBar = (v.progress_seconds && v.duration)
-            ? '<span class="watch-progress"><span class="watch-progress-fill" style="width:' + escapeHtml(String(Math.max(0, Math.min(100, Math.round((v.progress_seconds / v.duration) * 100))))) + '%"></span></span>'
+            ? '<span class="watch-progress"><span class="watch-progress-fill" data-style="width:' + escapeHtml(String(Math.max(0, Math.min(100, Math.round((v.progress_seconds / v.duration) * 100))))) + '%"></span></span>'
             : '';
         var viewsLabel = viewsLabelTemplate.replace('__VIEWS__', escapeHtml(formatViews(v.view_count || v.yt_view_count)));
         // eslint-disable-next-line no-unsanitized/property -- values are escaped via escapeHtml()
@@ -1033,7 +1033,7 @@
         });
         var section = document.querySelector('.shorts-section');
         if (section) {
-            var visible = section.querySelectorAll('.shorts-card:not(.shorts-show-more):not([style*="display:none"])');
+            var visible = section.querySelectorAll('.shorts-card:not(.shorts-show-more):not([style*="display: none"])');
             section.style.display = visible.length ? '' : 'none';
         }
         if (shortsAutoPager) shortsAutoPager.update();

@@ -20,6 +20,7 @@ from web.cache import init_app_state, invalidate_channel_cache, invalidate_catal
 from web.middleware import SecurityHeadersMiddleware, PinAuthMiddleware
 from youtube.extractor import configure_timeout, YouTubeExtractor
 from i18n import get_locale, get_time_format
+from utils import env_flag
 
 LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
@@ -48,6 +49,16 @@ class BrainRotGuard:
             icon=random.choice(AVATAR_ICONS), color=random.choice(AVATAR_COLORS),
         )
         logger.info("Created default profile (PIN: %s)", "set" if pin else "none")
+
+    def _apply_toddler_env(self) -> None:
+        """BRG_TODDLER_PROFILES=name1,name2 switches those profiles to toddler mode at startup."""
+        wanted = {n.strip().lower() for n in os.environ.get("BRG_TODDLER_PROFILES", "").split(",") if n.strip()}
+        if not wanted:
+            return
+        for p in self.video_store.get_profiles():
+            if p["id"].lower() in wanted or p["display_name"].lower() in wanted:
+                self.video_store.set_toddler_mode(p["id"], True)
+                logger.info("Toddler mode on for profile %s", p["display_name"])
 
     async def setup(self) -> None:
         """Initialize all components."""
@@ -114,10 +125,13 @@ class BrainRotGuard:
                 logger.info("Generated and persisted new session secret")
         pin = self.config.web.pin if self.config.web else ""
 
+        self._apply_toddler_env()
+
         from starlette.middleware.sessions import SessionMiddleware
         fastapi_app.add_middleware(SecurityHeadersMiddleware)
         fastapi_app.add_middleware(PinAuthMiddleware, pin=pin)
-        fastapi_app.add_middleware(SessionMiddleware, secret_key=session_secret, max_age=86400, same_site="strict")
+        fastapi_app.add_middleware(SessionMiddleware, secret_key=session_secret, max_age=86400, same_site="strict",
+                                   https_only=env_flag("BRG_HTTPS_ONLY", True))
 
         logger.info("Web app initialized")
 
@@ -137,6 +151,9 @@ class BrainRotGuard:
             host=self.config.web.host,
             port=self.config.web.port,
             log_level=logging.getLevelName(uvi_level).lower(),
+            # Trust X-Forwarded-Proto/For only from the TLS proxy (tailscale serve), never from other peers.
+            proxy_headers=True,
+            forwarded_allow_ips=os.environ.get("BRG_FORWARDED_ALLOW_IPS", "127.0.0.1"),
         )
         server = uvicorn.Server(config)
 

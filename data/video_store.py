@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
 
+from data.pinhash import hash_pin, is_hashed, verify_pin
 from youtube.extractor import THUMB_ALLOWED_HOSTS
 
 logger = logging.getLogger(__name__)
@@ -104,6 +105,8 @@ class VideoStore:
         self._add_column_if_missing("videos", "is_short", "INTEGER DEFAULT 0")
         self._add_column_if_missing("profiles", "avatar_icon", "TEXT")
         self._add_column_if_missing("profiles", "avatar_color", "TEXT")
+        self._add_column_if_missing("profiles", "toddler_mode", "INTEGER NOT NULL DEFAULT 0")
+        self._add_column_if_missing("profiles", "gate_level", "INTEGER NOT NULL DEFAULT 1")
         self._add_column_if_missing("videos", "yt_view_count", "INTEGER DEFAULT 0")
         self._add_column_if_missing("videos", "resume_seconds", "INTEGER DEFAULT 0")
         self.conn.execute("""
@@ -144,7 +147,7 @@ class VideoStore:
         self._migrate_profile_id()
 
     _ALLOWED_TABLES = {"channels", "videos", "watch_log", "settings", "search_log", "word_filters", "profiles"}
-    _ALLOWED_COLUMNS = {"channel_id", "handle", "category", "is_short", "profile_id", "avatar_icon", "avatar_color", "yt_view_count", "resume_seconds"}
+    _ALLOWED_COLUMNS = {"channel_id", "handle", "category", "is_short", "profile_id", "avatar_icon", "avatar_color", "toddler_mode", "gate_level", "yt_view_count", "resume_seconds"}
 
     def _add_column_if_missing(self, table: str, column: str, col_type: str) -> None:
         """Add a column to a table if it doesn't already exist (migration helper)."""
@@ -252,7 +255,7 @@ class VideoStore:
         """Get all profiles."""
         with self._lock:
             cursor = self.conn.execute(
-                "SELECT id, display_name, pin, created_at, avatar_icon, avatar_color FROM profiles ORDER BY created_at"
+                "SELECT id, display_name, pin, created_at, avatar_icon, avatar_color, toddler_mode, gate_level FROM profiles ORDER BY created_at"
             )
             return [dict(row) for row in cursor.fetchall()]
 
@@ -260,23 +263,44 @@ class VideoStore:
         """Get a profile by ID."""
         with self._lock:
             cursor = self.conn.execute(
-                "SELECT id, display_name, pin, created_at, avatar_icon, avatar_color FROM profiles WHERE id = ?",
+                "SELECT id, display_name, pin, created_at, avatar_icon, avatar_color, toddler_mode, gate_level FROM profiles WHERE id = ?",
                 (profile_id,),
             )
             row = cursor.fetchone()
             return dict(row) if row else None
 
     def get_profile_by_pin(self, pin: str) -> Optional[dict]:
-        """Get a profile by PIN. Returns None if no match or PIN is empty."""
+        """Get the first profile whose PIN matches. Returns None if no match or PIN is empty."""
         if not pin:
             return None
+        for p in self.get_profiles():
+            if verify_pin(pin, p["pin"]):
+                return p
+        return None
+
+    def verify_profile_pin(self, profile_id: str, pin: str) -> bool:
+        """Check a PIN for one profile. Upgrades a legacy plaintext PIN to a hash on success."""
+        p = self.get_profile(profile_id)
+        if not p or not verify_pin(pin, p["pin"]):
+            return False
+        if not is_hashed(p["pin"]):
+            with self._lock:
+                self.conn.execute("UPDATE profiles SET pin = ? WHERE id = ?", (hash_pin(pin), profile_id))
+                self.conn.commit()
+        return True
+
+    def set_toddler_mode(self, profile_id: str, enabled: bool) -> bool:
         with self._lock:
-            cursor = self.conn.execute(
-                "SELECT id, display_name, pin, created_at, avatar_icon, avatar_color FROM profiles WHERE pin = ?",
-                (pin,),
-            )
-            row = cursor.fetchone()
-            return dict(row) if row else None
+            c = self.conn.execute("UPDATE profiles SET toddler_mode = ? WHERE id = ?", (1 if enabled else 0, profile_id))
+            self.conn.commit()
+            return c.rowcount > 0
+
+    def set_gate_level(self, profile_id: str, level: int) -> bool:
+        """Set the parent-gate difficulty (1 easiest). Clamped to 1..5 by callers."""
+        with self._lock:
+            c = self.conn.execute("UPDATE profiles SET gate_level = ? WHERE id = ?", (int(level), profile_id))
+            self.conn.commit()
+            return c.rowcount > 0
 
     def create_profile(self, profile_id: str, display_name: str, pin: str = "",
                        icon: str = "", color: str = "") -> bool:
@@ -294,7 +318,7 @@ class VideoStore:
                 self.conn.execute(
                     "INSERT INTO profiles (id, display_name, pin, avatar_icon, avatar_color)"
                     " VALUES (?, ?, ?, ?, ?)",
-                    (profile_id, display_name, pin, icon or None, color or None),
+                    (profile_id, display_name, hash_pin(pin), icon or None, color or None),
                 )
                 # Migrate default data to first child profile
                 if existing_count == 0:
@@ -321,7 +345,7 @@ class VideoStore:
             params.append(display_name)
         if pin is not None:
             parts.append("pin = ?")
-            params.append(pin)
+            params.append(hash_pin(pin))
         if not parts:
             return False
         params.append(profile_id)

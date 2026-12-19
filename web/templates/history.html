@@ -28,7 +28,7 @@
                     <span class="activity-time">{{ v.watched_label }} {{ t("min") }}</span>
                     {% endif %}
                     {% if v.watched_percent %}
-                    <span class="watch-progress"><span class="watch-progress-fill" style="width:{{ v.watched_percent }}%"></span></span>
+                    <span class="watch-progress"><span class="watch-progress-fill" data-style="width:{{ v.watched_percent }}%"></span></span>
                     {% endif %}
                 </a>
                 {% endfor %}
@@ -36,7 +36,7 @@
         </section>
         {% endfor %}
     </div>
-    <div class="show-more-wrap auto-load-wrap" id="history-show-more-wrap"{% if not history_has_more %} style="display:none"{% endif %}>
+    <div class="show-more-wrap auto-load-wrap" id="history-show-more-wrap"{% if not history_has_more %} data-style="display:none"{% endif %}>
         <div class="auto-load-sentinel" id="history-show-more-sentinel" aria-hidden="true"></div>
         <span class="auto-load-status" id="history-show-more-status"></span>
     </div>
@@ -51,7 +51,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 (function() {
     function shouldRefreshFromBackNav(event) {
         if (event && event.persisted) return true;
@@ -107,7 +107,7 @@
             ? '<span class="activity-time">' + escapeHtml(String(video.total_minutes)) + ' min</span>'
             : '<span class="activity-time">' + escapeHtml(video.watched_label || '') + ' min</span>';
         var progressBar = video.watched_percent
-            ? '<span class="watch-progress"><span class="watch-progress-fill" style="width:' + escapeHtml(String(video.watched_percent)) + '%"></span></span>'
+            ? '<span class="watch-progress"><span class="watch-progress-fill" data-style="width:' + escapeHtml(String(video.watched_percent)) + '%"></span></span>'
             : '';
         row.innerHTML =
             '<span class="activity-thumb-wrap">' +

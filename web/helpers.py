@@ -8,6 +8,7 @@ from fastapi import Request
 from pydantic import BaseModel, Field
 
 from data.child_store import ChildStore
+from web.gate import is_toddler_locked
 from web.deps import get_child_store
 from i18n import format_time, normalize_locale, normalize_time_format, t
 from utils import (
@@ -98,8 +99,12 @@ def base_ctx(request: Request) -> dict:
                 request.session["avatar_icon"] = avatar_icon
             if avatar_color:
                 request.session["avatar_color"] = avatar_color
+    toddler_locked = False
+    if vs and request.session.get("child_id"):
+        toddler_locked = is_toddler_locked(request.session, vs.get_profile(request.session["child_id"]))
     return {
         "request": request,
+        "toddler_locked": toddler_locked,
         "locale": locale,
         "time_format": normalize_time_format(getattr(request.app.state, "time_format", "locale")),
         "child_name": get_child_name(request),

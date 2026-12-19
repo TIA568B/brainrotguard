@@ -5,13 +5,22 @@ services:
     container_name: brainrotguard
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       - BRG_BOT_TOKEN=${BRG_BOT_TOKEN}
       - BRG_ADMIN_CHAT_ID=${BRG_ADMIN_CHAT_ID}
       - BRG_TELEGRAM_API_URL=${BRG_TELEGRAM_API_URL:-}
       - BRG_PIN=${BRG_PIN:-}
       - BRG_BASE_URL=${BRG_BASE_URL:-}
+      # Session cookie is Secure by default. Set to 0 only when serving plain HTTP on a trusted LAN.
+      - BRG_HTTPS_ONLY=${BRG_HTTPS_ONLY:-1}
+      # tailscale serve runs on the host and reaches the container via the bridge gateway below.
+      - BRG_FORWARDED_ALLOW_IPS=172.30.0.1
+      - BRG_GATE_LEVEL=${BRG_GATE_LEVEL:-}
+      - BRG_TODDLER_PROFILES=${BRG_TODDLER_PROFILES:-}
+    user: "999:999"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     volumes:
       - ./config.yaml:/app/config.yaml:ro
       - brg_db:/app/db
@@ -24,3 +33,7 @@ volumes:
 networks:
   brainrotguard:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          gateway: 172.30.0.1

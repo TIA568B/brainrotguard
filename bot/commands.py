@@ -34,6 +34,10 @@ class CommandsMixin:
             await self._child_rename(update, args[1:])
         elif sub == "pin":
             await self._child_pin(update, args[1:])
+        elif sub == "toddler":
+            await self._child_toddler(update, args[1:])
+        elif sub == "gate":
+            await self._child_gate(update, args[1:])
         else:
             await update.effective_message.reply_text(
                 self.tr("Usage: /child [add|remove|rename|pin]\n\n"
@@ -41,7 +45,9 @@ class CommandsMixin:
                 "`/child add <name> [pin]` — create\n"
                 "`/child remove <name>` — delete\n"
                 "`/child rename <name> <new>` — rename\n"
-                "`/child pin <name> [pin]` — set/clear PIN")
+                "`/child pin <name> [pin]` — set/clear PIN\n"
+                "`/child toddler <name> on|off` — toddler tablet view\n"
+                "`/child gate <name> <1-5>` — parent-gate difficulty")
             )
 
     async def _child_list(self, update: Update) -> None:
@@ -174,6 +180,34 @@ class CommandsMixin:
                 await update.effective_message.reply_text(_md(self.tr("PIN removed for **{name}**.", name=target["display_name"])), parse_mode=MD2)
         else:
             await update.effective_message.reply_text(self.tr("Failed to update PIN."))
+
+    async def _child_toddler(self, update: Update, args: list[str]) -> None:
+        """Handle /child toddler <name> on|off."""
+        if len(args) < 2 or args[-1].lower() not in ("on", "off"):
+            await update.effective_message.reply_text(self.tr("Usage: /child toddler <name> on|off"))
+            return
+        target = self._find_profile(" ".join(args[:-1]))
+        if not target:
+            await update.effective_message.reply_text(self.tr("Profile not found: {name}", name=" ".join(args[:-1])))
+            return
+        on = args[-1].lower() == "on"
+        self.video_store.set_toddler_mode(target["id"], on)
+        await update.effective_message.reply_text(
+            self.tr("Toddler view for {name}: {state}", name=target["display_name"], state="on" if on else "off"))
+
+    async def _child_gate(self, update: Update, args: list[str]) -> None:
+        """Handle /child gate <name> <level>. Level 1 is the easiest."""
+        from web.gate import MAX_LEVEL
+        if len(args) < 2 or not args[-1].isdigit() or not 1 <= int(args[-1]) <= MAX_LEVEL:
+            await update.effective_message.reply_text(self.tr("Usage: /child gate <name> <1-5>"))
+            return
+        target = self._find_profile(" ".join(args[:-1]))
+        if not target:
+            await update.effective_message.reply_text(self.tr("Profile not found: {name}", name=" ".join(args[:-1])))
+            return
+        self.video_store.set_gate_level(target["id"], int(args[-1]))
+        await update.effective_message.reply_text(
+            self.tr("Gate level for {name}: {level}", name=target["display_name"], level=args[-1]))
 
     async def _cmd_start(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Send the setup hub."""

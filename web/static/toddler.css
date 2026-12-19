@@ -1,0 +1,40 @@
+/* Toddler tablet view: huge touch targets, high contrast, no small text. 10-inch, landscape or portrait. */
+:root { --gap: 3vmin; --tile: clamp(150px, 40vmin, 380px); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; min-height: 100%; background: #000; color: #fff; }
+body.toddler { font-family: system-ui, sans-serif; font-size: 28px; font-weight: 800;
+    min-height: 100vh; display: flex; flex-direction: column; touch-action: manipulation;
+    -webkit-user-select: none; user-select: none; }
+main { flex: 1; padding: var(--gap); }
+.tgrid { display: grid; gap: var(--gap); align-content: start;
+    grid-template-columns: repeat(auto-fit, minmax(var(--tile), 1fr)); }
+.tile { position: relative; display: flex; align-items: center; justify-content: center; flex-direction: column;
+    min-height: calc(var(--tile) * 0.75); border: 1.2vmin solid #fff; border-radius: 4vmin; overflow: hidden;
+    color: #000; text-decoration: none; }
+.tile:active, .tbtn:active { transform: scale(0.96); }
+.c0 { background: #ffe600; } .c1 { background: #00e5ff; } .c2 { background: #7CFF3a; } .c3 { background: #ff9100; }
+.tthumb { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+.tplay { position: absolute; right: 2vmin; bottom: 2vmin; width: 14vmin; height: 14vmin; min-width: 72px; min-height: 72px;
+    border-radius: 50%; background: #000; color: #fff; font-size: 7vmin; display: flex; align-items: center; justify-content: center;
+    border: 0.8vmin solid #fff; }
+.ticon { font-size: 16vmin; line-height: 1.1; }
+.tlabel { font-size: 5vmin; padding: 1vmin; text-align: center; }
+.tsleep { grid-column: 1 / -1; text-align: center; font-size: 40vmin; padding: 6vmin 0; }
+.tbar { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); padding: var(--gap); }
+.tbtn { min-width: 22vmin; min-height: 22vmin; display: flex; align-items: center; justify-content: center; font-size: 12vmin;
+    background: #fff; color: #000; border: 1.2vmin solid #ffe600; border-radius: 4vmin; text-decoration: none; cursor: pointer; font-weight: 800; }
+.tbtn-off { visibility: hidden; }
+.tbtn-gear { background: #333; color: #fff; }
+.tgate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap); }
+.tdots { display: flex; gap: var(--gap); font-size: 9vmin; }
+.tdot { opacity: .45; } .tdot.on, .tdot.done { opacity: 1; }
+.tprompt { font-size: 18vmin; line-height: 1.1; text-align: center; letter-spacing: .05em; }
+.tprompt-emoji { font-size: 28vmin; }
+.tbig { font-size: 14vmin; }
+.twrong { font-size: 14vmin; }
+.topts { display: flex; flex-wrap: wrap; gap: var(--gap); justify-content: center; width: 100%; }
+.topt { min-width: 26vmin; min-height: 26vmin; font-size: 14vmin; color: #000; border-color: #fff; }
+.tform { padding: 0; } .tlockbtn { width: 100%; height: 100%; min-height: 30vmin; font-size: 16vmin; background: transparent; border: 0; cursor: pointer; }
+@media (orientation: landscape) { .tgrid { grid-template-columns: repeat(4, 1fr); } .tile { min-height: 34vh; } }
+@media (orientation: portrait)  { .tgrid { grid-template-columns: repeat(2, 1fr); } .tile { min-height: 22vh; } }
+@media (prefers-reduced-motion: reduce) { .tile:active, .tbtn:active { transform: none; } }

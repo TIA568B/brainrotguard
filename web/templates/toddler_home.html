@@ -1,0 +1,22 @@
+{% extends "toddler_base.html" %}
+{% block content %}
+<main class="tgrid">
+{% if asleep %}
+    <div class="tsleep" role="img" aria-label="{{ t('Sleep') }}">&#x1F634;</div>
+{% else %}
+    {% for v in videos %}
+    <a class="tile c{{ loop.index0 % 4 }}" href="/watch/{{ v.video_id }}" aria-label="{{ v.title }}">
+        {% if v.thumbnail_url %}<img src="{{ v.thumbnail_url }}" alt="" class="tthumb">{% else %}<span class="ticon">&#x1F3AC;</span>{% endif %}
+        <span class="tplay" aria-hidden="true">&#x25B6;</span>
+    </a>
+    {% else %}
+    <div class="tsleep" role="img" aria-label="{{ t('Nothing here yet') }}">&#x1F4ED;</div>
+    {% endfor %}
+{% endif %}
+</main>
+<nav class="tbar">
+    {% if has_prev %}<a class="tbtn" href="/toddler?page={{ page - 1 }}" aria-label="{{ t('Back') }}">&#x2B05;&#xFE0F;</a>{% else %}<span class="tbtn tbtn-off"></span>{% endif %}
+    <a class="tbtn tbtn-gear" href="/toddler/gate" aria-label="{{ t('Settings') }}">&#x2699;&#xFE0F;</a>
+    {% if has_next %}<a class="tbtn" href="/toddler?page={{ page + 1 }}" aria-label="{{ t('Next') }}">&#x27A1;&#xFE0F;</a>{% else %}<span class="tbtn tbtn-off"></span>{% endif %}
+</nav>
+{% endblock %}

@@ -6,7 +6,7 @@
 {% if error_message %}
 <div class="error-banner" id="error-banner">
     <span>{{ error_message }}</span>
-    <button class="error-dismiss" onclick="document.getElementById('error-banner').remove()">&times;</button>
+    <button class="error-dismiss" data-action="dismiss-error">&times;</button>
 </div>
 {% endif %}
 <section class="results-section">
@@ -14,7 +14,7 @@
     {% if results %}
     <div class="results-list" id="results-list">
         {% for result in results %}
-        <div class="result-card" data-index="{{ loop.index }}" data-video-id="{{ result.video_id }}"{% if loop.index > 5 %} style="display:none"{% endif %}>
+        <div class="result-card" data-index="{{ loop.index }}" data-video-id="{{ result.video_id }}"{% if loop.index > 5 %} data-style="display:none"{% endif %}>
             <div class="thumbnail-wrap result-thumb-wrap">
                 <img src="{{ result.thumbnail_url }}" alt="{{ result.title }}" class="result-thumbnail" loading="lazy">
                 <span class="duration-badge">{{ format_duration(result.duration) }}</span>
@@ -39,7 +39,7 @@
         <span class="auto-load-status" id="show-more-status"></span>
     </div>
     {% endif %}
-    <script>
+    <script nonce="{{ csp_nonce() }}">
     (function() {
         var wrap = document.getElementById('show-more-wrap');
         var sentinel = document.getElementById('show-more-sentinel');
@@ -49,7 +49,7 @@
         if (!wrap || !sentinel || !status) return;
 
         function hiddenCards() {
-            return document.querySelectorAll('#results-list .result-card[style*="display:none"]');
+            return document.querySelectorAll('#results-list .result-card[style*="display: none"]');
         }
 
         function syncVisibility() {
@@ -58,7 +58,7 @@
         }
 
         function revealMore() {
-            var hidden = document.querySelectorAll('#results-list .result-card[style*="display:none"]');
+            var hidden = document.querySelectorAll('#results-list .result-card[style*="display: none"]');
             if (revealing || !hidden.length) {
                 syncVisibility();
                 return;

@@ -1,6 +1,5 @@
 """Authentication routes: profile picker, PIN login, session management."""
 
-import hmac
 import secrets
 
 from fastapi import APIRouter, Request, Form, Query
@@ -102,8 +101,7 @@ async def login_submit(
         return RedirectResponse(url="/", status_code=303)
 
     # Validate PIN
-    stored_pin = profile["pin"] or ""
-    if pin and stored_pin and hmac.compare_digest(pin, stored_pin):
+    if pin and vs.verify_profile_pin(profile["id"], pin):
         request.session["child_id"] = profile["id"]
         request.session["child_name"] = profile["display_name"]
         request.session["avatar_icon"] = profile.get("avatar_icon") or ""

@@ -12,3 +12,8 @@ CLAUDE.md
 TODO.md
 HANDOFF.md
 .claude/
+graphify-out/
+security/reports/
+security/.venv/
+security/staging/data/
+.env

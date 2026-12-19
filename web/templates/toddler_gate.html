@@ -1,0 +1,30 @@
+{% extends "toddler_base.html" %}
+{% block content %}
+<main class="tgate">
+{% if locked_out %}
+    <div class="tsleep" role="img" aria-label="{{ t('Wait') }}">&#x23F3;</div>
+    <div class="tbig">{{ ((locked_out + 59) // 60) }} &#x23F1;&#xFE0F;</div>
+{% else %}
+    <div class="tdots" aria-hidden="true">
+        <span class="tdot {% if step == 'math' %}on{% else %}done{% endif %}">{% if step != 'math' %}&#x2705;{% else %}&#x1F522;{% endif %}</span>
+        <span class="tdot {% if step == 'lang' %}on{% endif %}">&#x1F524;</span>
+    </div>
+    {% if wrong %}<div class="twrong" role="alert">&#x274C;</div>{% endif %}
+    {% if challenge.kind == 'math' %}
+        <div class="tprompt">{{ challenge.a }} {{ challenge.op }} {{ challenge.b }} = ?</div>
+    {% elif challenge.kind == 'word_to_picture' %}
+        <div class="tprompt">{{ challenge.word }}</div>
+    {% else %}
+        <div class="tprompt tprompt-emoji">{{ challenge.emoji }}</div>
+    {% endif %}
+    <form method="post" action="/toddler/gate" class="topts">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="cid" value="{{ cid }}">
+        {% for o in challenge.options %}
+        <button type="submit" name="choice" value="{{ o }}" class="tbtn topt c{{ loop.index0 % 4 }}">{{ o }}</button>
+        {% endfor %}
+    </form>
+{% endif %}
+</main>
+<nav class="tbar"><a class="tbtn" href="/toddler" aria-label="{{ t('Home') }}">&#x1F3E0;</a></nav>
+{% endblock %}

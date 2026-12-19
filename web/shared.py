@@ -65,7 +65,13 @@ def _jinja_html_lang(ctx):
 def _jinja_app_name(ctx):
     return app_name(ctx.get("locale", "en"))
 
+@pass_context
+def _jinja_csp_nonce(ctx):
+    request = ctx.get("request")
+    return getattr(getattr(request, "state", None), "csp_nonce", "")
+
 # Template globals
+templates.env.globals["csp_nonce"] = _jinja_csp_nonce
 templates.env.globals["format_duration"] = format_duration
 templates.env.globals["app_version"] = __version__
 templates.env.globals["t"] = _jinja_t

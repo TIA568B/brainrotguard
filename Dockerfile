@@ -7,11 +7,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gosu && rm -rf /var/lib/apt/lists/* \
-    && useradd -r -m -s /bin/false appuser && mkdir -p /app/db && chown -R appuser:appuser /app
+# Run as a fixed non-root user (UID 999). The image's /app/db is owned by it, so a
+# named volume inherits the right owner. For a host bind mount, run once:
+#   chown -R 999:999 <host-dir>
+RUN useradd -r -u 999 -m -s /bin/false appuser && mkdir -p /app/db && chown -R appuser:appuser /app
+USER 999:999
 
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
-
-ENTRYPOINT ["/entrypoint.sh"]
 CMD ["sh", "-c", "if [ -f /app/config.yaml ]; then exec python main.py -c /app/config.yaml; else exec python main.py; fi"]

@@ -1,0 +1,16 @@
+{% extends "toddler_base.html" %}
+{% block content %}
+<main class="tgrid tsettings">
+    <a class="tile c0" href="/"><span class="ticon">&#x1F4DA;</span><span class="tlabel">{{ t("Library") }}</span></a>
+    <a class="tile c1" href="/search"><span class="ticon">&#x1F50D;</span><span class="tlabel">{{ t("Search") }}</span></a>
+    <a class="tile c2" href="/requests"><span class="ticon">&#x1F4E5;</span><span class="tlabel">{{ t("Requests") }}</span></a>
+    <a class="tile c3" href="/history"><span class="ticon">&#x1F551;</span><span class="tlabel">{{ t("History") }}</span></a>
+    <a class="tile c0" href="/activity"><span class="ticon">&#x1F4CA;</span><span class="tlabel">{{ t("Activity") }}</span></a>
+    {% if multi_profile %}<a class="tile c1" href="/switch-profile"><span class="ticon">&#x1F465;</span><span class="tlabel">{{ t("Switch Profile") }}</span></a>{% endif %}
+    <div class="tile c2 tlevel"><span class="ticon">&#x1F9E0;</span><span class="tlabel">{{ level }} / {{ max_level }}</span></div>
+    <form method="post" action="/toddler/lock" class="tile c3 tform">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="tlockbtn" aria-label="{{ t('Lock') }}">&#x1F512;</button>
+    </form>
+</main>
+{% endblock %}

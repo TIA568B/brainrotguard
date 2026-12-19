@@ -41,7 +41,7 @@
     </div>
     <div class="activity-bar-wrap">
         {% set pct = ((total_min / time_info.limit_min) * 100) if time_info.limit_min > 0 else 0 %}
-        <div class="activity-bar" style="width: {{ [pct, 100] | min }}%"></div>
+        <div class="activity-bar" data-style="width: {{ [pct, 100] | min }}%"></div>
     </div>
     {% else %}
     <div class="activity-summary">
@@ -72,7 +72,7 @@
     {% if cat_budget.limit_min > 0 %}
     <div class="activity-bar-wrap">
         {% set pct = ((cat_total / cat_budget.limit_min) * 100) if cat_budget.limit_min > 0 else 0 %}
-        <div class="activity-bar" style="width: {{ [pct, 100] | min }}%"></div>
+        <div class="activity-bar" data-style="width: {{ [pct, 100] | min }}%"></div>
     </div>
     {% endif %}
     <div class="activity-list">

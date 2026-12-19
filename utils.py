@@ -1,12 +1,21 @@
 """Shared utilities for BrainRotGuard."""
 
 import logging
+import os
 import re
 from datetime import datetime, timezone
 
 from i18n import format_time as locale_format_time, normalize_locale, t
 
 logger = logging.getLogger(__name__)
+
+def env_flag(name: str, default: bool = True) -> bool:
+    """Read a boolean env var. Unset or empty -> default; 0/false/no/off -> False."""
+    raw = os.environ.get(name, "").strip().lower()
+    if not raw:
+        return default
+    return raw not in ("0", "false", "no", "off")
+
 
 DAY_NAMES = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 DAY_GROUPS = {"weekdays": DAY_NAMES[:5], "weekend": DAY_NAMES[5:]}

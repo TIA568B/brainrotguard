@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="{{ html_lang() }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#000000">
+    <title>{% block title %}{{ app_name() }}{% endblock %}</title>
+    <link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="stylesheet" href="/static/toddler.css">
+    <script src="/static/csp-compat.js"></script>
+</head>
+<body class="toddler">
+{% block content %}{% endblock %}
+</body>
+</html>

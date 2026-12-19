@@ -13,7 +13,7 @@
 {% set time_budget_pct_clamped = [time_budget_pct, 100] | min %}
 {% set time_budget_hue = 120 - (time_budget_pct_clamped * 1.2) %}
 <div class="home-status-row">
-    <a id="watch-time-budget" href="/activity" class="time-budget {% if time_info.remaining_min < 15 %}time-budget-low{% endif %}" style="--time-budget-pct: {{ time_budget_pct_clamped }}%; --time-budget-fill: hsl({{ time_budget_hue }}, 72%, 46%);">
+    <a id="watch-time-budget" href="/activity" class="time-budget {% if time_info.remaining_min < 15 %}time-budget-low{% endif %}" data-style="--time-budget-pct: {{ time_budget_pct_clamped }}%; --time-budget-fill: hsl({{ time_budget_hue }}, 72%, 46%);">
         <div class="time-budget-summary">
             {% if time_info.exceeded %}
             <span id="watch-time-budget-primary" class="time-budget-primary time-low">{{ t("No time remaining today") }}</span>
@@ -29,7 +29,7 @@
     <div class="video-player">
         <div class="video-wrapper">
             <div id="ytplayer"></div>
-            <button id="fs-toggle" class="fs-toggle" onclick="toggleFullscreen()" aria-label="{{ t('Fullscreen') }}"></button>
+            <button id="fs-toggle" class="fs-toggle" data-action="fullscreen" aria-label="{{ t('Fullscreen') }}"></button>
         </div>
     </div>
 
@@ -46,13 +46,13 @@
 </div>
 
 {% if time_info %}
-<div class="time-warning" id="time-warning" style="display:none;">
+<div class="time-warning" id="time-warning" data-style="display:none;">
     {{ t("Less than 5 minutes remaining") }}
 </div>
-<div class="time-critical" id="time-critical" style="display:none;">
+<div class="time-critical" id="time-critical" data-style="display:none;">
     {{ t("Less than 1 minute remaining!") }}
 </div>
-<div class="time-overlay" id="time-overlay" style="display:none;">
+<div class="time-overlay" id="time-overlay" data-style="display:none;">
     <div class="time-overlay-content">
         <div class="timesup-icon">&#x23F0;</div>
         <h2>{{ t("Time's Up") }}!</h2>
@@ -61,7 +61,7 @@
 </div>
 {% endif %}
 
-<script>
+<script nonce="{{ csp_nonce() }}">
 var tag = document.createElement('script');
 tag.src = "/api/yt-iframe-api.js";
 var firstScriptTag = document.getElementsByTagName('script')[0];

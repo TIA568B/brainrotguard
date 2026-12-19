@@ -16,6 +16,7 @@
     <link rel="apple-touch-icon" href="/static/favicon.png">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/csp-compat.js"></script>
 </head>
 <body>
     <header>
@@ -25,9 +26,9 @@
                 <span class="logo-name">{{ app_name() }}</span>
             </a>
         </div>
-        {% if child_name and search_enabled %}
+        {% if child_name and search_enabled and not toddler_locked %}
         <div class="search-dropdown-wrap">
-            <button type="button" class="search-toggle" onclick="var d=this.nextElementSibling;d.classList.toggle('open');if(d.classList.contains('open'))d.querySelector('input').focus();">&#x1F50D;</button>
+            <button type="button" class="search-toggle" data-action="toggle-search">&#x1F50D;</button>
             <div class="search-dropdown">
                 <div class="avatar-dd-label">{{ t("Search YouTube") }}</div>
                 <form action="/search" method="GET" class="search-dd-form">
@@ -41,11 +42,11 @@
             <button type="submit" class="btn-primary header-search-btn">{{ t("Search") }}</button>
         </form>
         {% endif %}
-        {% if child_name %}
+        {% if child_name and not toddler_locked %}
         <div class="avatar-dropdown-wrap">
-            <button type="button" class="profile-badge avatar-toggle" onclick="document.querySelector('.avatar-dropdown').classList.toggle('open')">
+            <button type="button" class="profile-badge avatar-toggle" data-action="toggle-avatar">
                 <span class="profile-name">{{ child_name }}</span>
-                <span class="profile-avatar" id="hdr-avatar" style="{% if avatar_color %}background:{{ avatar_color }}{% endif %}">{{ avatar_icon if avatar_icon else child_name[0] }}</span>
+                <span class="profile-avatar" id="hdr-avatar" data-style="{% if avatar_color %}background:{{ avatar_color }}{% endif %}">{{ avatar_icon if avatar_icon else child_name[0] }}</span>
             </button>
             <div class="avatar-dropdown">
                 <div class="avatar-dd-greeting">{{ t("Hi {name}!", name=child_name) }}</div>
@@ -58,7 +59,7 @@
                 <div class="avatar-dd-label">{{ t("Pick your color") }}</div>
                 <div class="color-grid">
                     {% for c in avatar_colors %}
-                    <button type="button" class="color-option{% if c == avatar_color %} selected{% endif %}" data-color="{{ c }}" style="background:{{ c }}"></button>
+                    <button type="button" class="color-option{% if c == avatar_color %} selected{% endif %}" data-color="{{ c }}" data-style="background:{{ c }}"></button>
                     {% endfor %}
                 </div>
                 <a href="/requests" class="avatar-menu-link"><svg class="avatar-menu-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1v6m0 0l-2.5-2.5M8 7l2.5-2.5"/><rect x="2" y="9" width="12" height="5" rx="1.5"/></svg>{{ t("Requests") }}</a>
@@ -74,10 +75,10 @@
         {% block content %}{% endblock %}
     </main>
     <footer>
-        {{ app_name() }} v. {{ app_version }} &middot; <a href="https://ko-fi.com/coffee4jj" target="_blank" rel="noopener">☕ {{ t("Buy me a coffee") }}</a>
+        {{ app_name() }} v. {{ app_version }}
     </footer>
     {% block scripts %}{% endblock %}
-    <script>
+    <script nonce="{{ csp_nonce() }}">
     (function () {
         var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
         document.documentElement.classList.toggle("display-standalone", !!standalone);
@@ -92,7 +93,7 @@
         }
     })();
     </script>
-    <script>
+    <script nonce="{{ csp_nonce() }}">
     (function(){
         var backText = {{ t("Back") | tojson }};
         var backToTemplate = {{ t("Back to {page}", page="__PAGE__") | tojson }};
