@@ -60,6 +60,32 @@ class BrainRotGuard:
                 self.video_store.set_toddler_mode(p["id"], True)
                 logger.info("Toddler mode on for profile %s", p["display_name"])
 
+    def _make_bot(self):
+        """Chat backend from BRG_NOTIFY_BACKEND: signal (default), telegram, or none.
+        An unconfigured backend is not an error: the web app runs without approvals by chat."""
+        backend = os.environ.get("BRG_NOTIFY_BACKEND", "signal").strip().lower()
+        starter = Path(__file__).parent / "starter-channels.yaml"
+        if backend == "telegram":
+            if self.config.telegram.bot_token and self.config.telegram.admin_chat_id:
+                logger.info("Notify backend: Telegram")
+                return BrainRotGuardBot(
+                    bot_token=self.config.telegram.bot_token,
+                    admin_chat_id=self.config.telegram.admin_chat_id,
+                    video_store=self.video_store, config=self.config, starter_channels_path=starter,
+                )
+            logger.warning("BRG_NOTIFY_BACKEND=telegram but token/admin chat id missing: no chat backend")
+            return None
+        if backend == "signal":
+            from bot.signal_bot import SignalBot, signal_config_from_env
+            cfg = signal_config_from_env()
+            if cfg:
+                logger.info("Notify backend: Signal")
+                return SignalBot(cfg, video_store=self.video_store, config=self.config, starter_channels_path=starter)
+            logger.warning("Signal not configured (BRG_SIGNAL_ACCOUNT/BRG_SIGNAL_ADMIN): no chat backend")
+            return None
+        logger.info("Notify backend: none")
+        return None
+
     async def setup(self) -> None:
         """Initialize all components."""
         db_path = self.config.database.path
@@ -70,18 +96,11 @@ class BrainRotGuard:
         # Bootstrap default profile from config on first run
         self._bootstrap_profiles()
 
-        if self.config.telegram.bot_token and self.config.telegram.admin_chat_id:
-            self.bot = BrainRotGuardBot(
-                bot_token=self.config.telegram.bot_token,
-                admin_chat_id=self.config.telegram.admin_chat_id,
-                video_store=self.video_store,
-                config=self.config,
-                starter_channels_path=Path(__file__).parent / "starter-channels.yaml",
-            )
+        self.bot = self._make_bot()
+        if self.bot:
             state = fastapi_app.state
             self.bot.on_channel_change = lambda pid="": invalidate_channel_cache(state, pid)
             self.bot.on_video_change = lambda: invalidate_catalog_cache(state)
-            logger.info("Telegram bot initialized")
 
         # Wire dependencies onto app.state (replaces old setup() call)
         async def notify_callback(video: dict, profile_id: str = "default"):
@@ -140,7 +159,7 @@ class BrainRotGuard:
         self.running = True
         await self.setup()
 
-        # Start Telegram bot
+        # Start the chat bot (Signal or Telegram)
         if self.bot:
             await self.bot.start()
 

@@ -234,7 +234,10 @@ def load_config(config_path: str | None = None) -> Config:
 
     # Validate admin_chat_id
     admin_id = config.telegram.admin_chat_id
-    if not admin_id:
+    if (os.environ.get("BRG_NOTIFY_BACKEND", "signal").strip().lower() != "telegram"
+            and not config.telegram.bot_token):
+        pass  # Telegram not in use: its settings are not checked
+    elif not admin_id:
         logger.warning("telegram.admin_chat_id is empty — bot commands will be unauthorized")
     elif not admin_id.lstrip("-").isdigit():
         logger.warning("telegram.admin_chat_id %r is not numeric — admin checks will fail", admin_id)

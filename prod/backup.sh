@@ -14,3 +14,15 @@ docker exec kidsafe-prod rm -f /tmp/backup.db
 chmod 600 "$OUT"
 ls -1t "$BACKUPS"/videos-*.db 2>/dev/null | tail -n +15 | xargs -r rm -f
 echo "backup ok: $OUT"
+
+# signal-cli data (Signal account keys). Stopped for a few seconds so its SQLite files are consistent.
+# Private: mode 600 in the 700 backups dir, never committed. Encrypt any copy that leaves this machine.
+if docker volume inspect kidsafe-prod-signal >/dev/null 2>&1; then
+  SOUT="$BACKUPS/signal-$TS.tgz"; WAS_RUNNING="$(docker inspect -f '{{.State.Running}}' kidsafe-signal 2>/dev/null || echo false)"
+  [ "$WAS_RUNNING" = true ] && docker stop -t 10 kidsafe-signal >/dev/null
+  ( umask 077; docker run --rm --network none -v kidsafe-prod-signal:/d:ro alpine tar czf - -C /d . > "$SOUT" )
+  [ "$WAS_RUNNING" = true ] && docker start kidsafe-signal >/dev/null
+  chmod 600 "$SOUT"
+  ls -1t "$BACKUPS"/signal-*.tgz 2>/dev/null | tail -n +15 | xargs -r rm -f
+  echo "signal backup ok: $SOUT"
+fi

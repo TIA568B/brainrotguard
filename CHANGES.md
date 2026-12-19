@@ -54,3 +54,27 @@ Limits: gate state is in process memory (one uvicorn worker; lost on restart, wh
 - Staging copy rebuilt with `security/refresh_staging.sh` (localhost port 18080, `BRG_HTTPS_ONLY=0`, toddler profile on): container runs as `appuser` (999), `/toddler` returns 200 with the new CSP.
 - Not checked: a real tablet, a real browser CSP console (no violations were observed by running the pages, only by static tests), `tailscale serve` itself.
 - SAST/SCA rerun: see "Fixes applied" in `SECURITY_AUDIT.md`.
+
+# Branch `kidsafe-signal` (from kidsafe-toddler d10d14e)
+
+Signal replaces Telegram for approvals and admin commands.
+
+- `bot/signal_bot.py`: a Signal backend that reuses every Telegram handler unchanged. It supplies the small python-telegram-bot surface they use (`reply_text`, `send_message`, `send_photo`, callback queries, message edits) on top of signal-cli JSON-RPC (`POST /api/v1/rpc`, events by SSE `GET /api/v1/events`, resumes with `Last-Event-ID`).
+  - MarkdownV2 becomes plain text. Inline buttons become single-use reply codes (`A 12`, `D 12`, `12 4`) that expire after 24 h.
+  - Input is accepted only from the allow-list: Note to Self of the linked account, or direct messages from `BRG_SIGNAL_ADMIN`. Groups are ignored.
+  - Replays are dropped (same timestamp, or older than 10 min), and each sender is limited to 20 messages a minute. Message text is never logged.
+  - Thumbnails are not attached; the YouTube link is in the text.
+- `bot/telegram_bot.py`: the command table moved to `_COMMANDS`, and the first-run setup hub moved to `_send_setup_hub_if_first_run()`. Both backends share them, and Telegram behaviour is unchanged.
+- `main.py`: `BRG_NOTIFY_BACKEND=signal|telegram|none`, default `signal`. An unconfigured backend logs a warning and the app runs without chat. `config.py` checks Telegram settings only when Telegram is in use.
+- `signal/Dockerfile`: signal-cli 0.14.11 native build, from the release tarball, with a pinned SHA-256 and signing-key check.
+- `prod/docker-compose.prod.yml`: new `signal-cli` service and volume, plus an internal network and an egress network.
+- `prod/signal_link.sh`: links signal-cli as a device and writes the QR as a PNG.
+- `prod/backup.sh`: also backs up the signal-cli volume. `prod/status.sh`: shows signal-cli health and whether it is linked.
+- Tests: `tests/test_signal_bot.py`, 7 tests. They cover the text conversion, config checks, allow-list and group filter, replay and rate limits, and reply codes. One end-to-end test runs against a fake signal-cli HTTP server (aiohttp): approve by code, refuse a replayed code, ignore strangers and groups, `/child toddler`, `/child gate`, `/child pin` (stored as a hash), and `/help`. A last test checks that the app starts with no backend. 367 tests pass.
+- Staging-style test (throwaway project `kidsafe-signaltest`, synthetic data, then removed):
+  - signal-cli was healthy as UID 1001 with a read-only root. Its port was not published, and its internal network had `internal=true`.
+  - The app reached the daemon and served the web UI. `startLink` returned a `sgnl://linkdevice` URI, and qrencode made the PNG.
+  - A send without a linked account failed cleanly (signal-cli error -32602).
+  - The volume backup worked.
+  - Two image problems were found and fixed: `/tmp` needed 256 MB and `exec`.
+- Not done: linking to the real account, a real message round trip, and any change to prod.

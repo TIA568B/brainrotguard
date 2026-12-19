@@ -144,3 +144,45 @@ git diff kidsafe-toddler upstream-sync/<date>
 ```
 
 The gate behaviour was tested on a scratch clone with fake upstream commits. A risky commit (adds `subprocess`, a new host and a new dependency) gave `needs_review` with 4 red flags, and its tests failed in the no-network container. A harmless commit gave `merged`.
+
+## Signal (approvals and admin), branch `kidsafe-signal`
+
+Signal replaces Telegram as the default chat backend (`BRG_NOTIFY_BACKEND=signal`; `telegram` and `none` also work). With no Signal account configured, the app runs normally and simply sends no approvals.
+
+| Part | Value |
+|---|---|
+| Service | `signal-cli` in project `kidsafe-prod`, container `kidsafe-signal`, image `kidsafe-signal:0.14.11` (built from `signal/Dockerfile`) |
+| Source | official release tarball `signal-cli-0.14.11-Linux-native.tar.gz`. The SHA-256 and the AsamK signing key (`FA10 826A 7490 7F9E C6BB B7FC 2BA2 CD21 B5B0 9570`) are checked during the build. |
+| Runs as | UID 1001, read-only root, all capabilities dropped, `no-new-privileges`, 512 MB memory limit. `/tmp` is a 256 MB exec tmpfs, because libsignal unpacks its native library there. |
+| API | JSON-RPC over HTTP `http://signal-cli:8080`. It has NO authentication, so it is only on network `kidsafe-prod-signal-int` (internal, no internet) together with the app. There is no published port. signal-cli reaches Signal through `kidsafe-prod-signal-egress`. |
+| Data | volume `kidsafe-prod-signal` (Signal account keys, folder mode 700). Never print it, copy it or commit it. |
+| Backup | `prod/backup.sh` stops signal-cli for a few seconds and writes `prod/backups/signal-<stamp>.tgz` (mode 600, newest 14 kept). Encrypt any copy that leaves this machine. |
+| Env (`prod/.env`) | `BRG_SIGNAL_ACCOUNT` = linked account number (E.164). `BRG_SIGNAL_ADMIN` = comma list of numbers allowed to approve and run commands (default: the account). |
+
+### Linking (one time, needs the parent's phone)
+1. Deploy the branch (below), so both containers run.
+2. On the phone, open Signal > Settings > Linked devices > "+" (Link new device).
+3. Run `prod/signal_link.sh`. It writes `prod/signal-link.png`, prints the path, and waits up to 120 s. Scan the QR within about 60 s.
+4. After the scan, the script saves the account number in `prod/.env`, deletes the PNG, restarts signal-cli and recreates the app.
+5. In Signal, send `/help` to yourself (Note to Self).
+
+### Using it
+- Approval requests arrive in Note to Self with reply codes:
+  - `A 12` approves (Fun), `E 12` approves (Edu), `D 12` denies, `B 12` blocks the channel;
+  - `12 4` presses option 4 of message #12.
+  - Codes are single use and expire after 24 h.
+- All Telegram commands work the same way, for example `/pending`, `/child toddler Kid on`, `/child gate Kid 2`, `/child pin Kid 1234` and `/time`.
+- Accepted input: Note to Self from the linked account, or a direct message from a number in `BRG_SIGNAL_ADMIN`. Groups, strangers and your chats with other people are ignored and never logged.
+- Duplicate or old (over 10 min) messages are dropped, and each sender is limited to 20 messages a minute.
+- Normal notes to yourself that are not commands or codes are ignored.
+
+### Privacy note
+A linked device receives everything your Signal account receives. signal-cli keeps the last 1000 events in memory, and they are readable on the internal network, which only the app joins. The app reads only Note to Self and admin direct messages. To avoid this entirely, register a separate number for KidSafe (`signal-cli register`, needs SMS) and set `BRG_SIGNAL_ADMIN` to your own number.
+
+### Deploy Signal to prod
+Prod was not changed by this branch. To deploy, after review:
+
+```
+cd /home/dc/KidSafe && git checkout kidsafe-signal && prod/update.sh      # builds app + signal-cli, gates, health check
+prod/signal_link.sh                                                      # with the phone ready
+```

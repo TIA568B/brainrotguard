@@ -21,3 +21,4 @@ prod/backups/
 prod/.env
 prod/.rollback*
 security/state/
+prod/signal-link.png

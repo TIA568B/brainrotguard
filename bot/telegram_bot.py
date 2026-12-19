@@ -227,6 +227,16 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
                 logger.debug(f"Background channel resolve failed for {channel_name}: {e}")
         asyncio.create_task(_resolve())
 
+    # Slash commands shared by every chat backend (Telegram, Signal): name -> handler method.
+    _COMMANDS = {
+        "start": "_cmd_start", "help": "_cmd_help", "pending": "_cmd_pending",
+        "approved": "_cmd_approved", "stats": "_cmd_stats", "logs": "_cmd_logs",
+        "channel": "_cmd_channel", "search": "_cmd_search", "filter": "_cmd_filter",
+        "watch": "_cmd_watch", "time": "_cmd_timelimit", "changelog": "_cmd_changelog",
+        "shorts": "_cmd_shorts", "searchmode": "_cmd_searchmode", "autoload": "_cmd_autoload",
+        "child": "_cmd_child", "setup": "_cmd_setup",
+    }
+
     async def start(self) -> None:
         """Start the bot."""
         logger.info("Starting BrainRotGuard bot...")
@@ -243,23 +253,8 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
             logger.info(f"Using custom Telegram API server: {urlparse(api_url).hostname}")
         self._app = builder.build()
 
-        self._app.add_handler(CommandHandler("start", self._cmd_start))
-        self._app.add_handler(CommandHandler("help", self._cmd_help))
-        self._app.add_handler(CommandHandler("pending", self._cmd_pending))
-        self._app.add_handler(CommandHandler("approved", self._cmd_approved))
-        self._app.add_handler(CommandHandler("stats", self._cmd_stats))
-        self._app.add_handler(CommandHandler("logs", self._cmd_logs))
-        self._app.add_handler(CommandHandler("channel", self._cmd_channel))
-        self._app.add_handler(CommandHandler("search", self._cmd_search))
-        self._app.add_handler(CommandHandler("filter", self._cmd_filter))
-        self._app.add_handler(CommandHandler("watch", self._cmd_watch))
-        self._app.add_handler(CommandHandler("time", self._cmd_timelimit))
-        self._app.add_handler(CommandHandler("changelog", self._cmd_changelog))
-        self._app.add_handler(CommandHandler("shorts", self._cmd_shorts))
-        self._app.add_handler(CommandHandler("searchmode", self._cmd_searchmode))
-        self._app.add_handler(CommandHandler("autoload", self._cmd_autoload))
-        self._app.add_handler(CommandHandler("child", self._cmd_child))
-        self._app.add_handler(CommandHandler("setup", self._cmd_setup))
+        for name, method in self._COMMANDS.items():
+            self._app.add_handler(CommandHandler(name, getattr(self, method)))
         self._app.add_handler(MessageHandler(
             filters.Regex(r'^/revoke_[a-zA-Z0-9_]{11}$'), self._cmd_revoke,
         ))
@@ -273,7 +268,12 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
         await self._app.updater.start_polling(drop_pending_updates=True)
         logger.info("BrainRotGuard bot started")
 
-        # First-run: send setup hub if channel list is empty
+        await self._send_setup_hub_if_first_run()
+
+        self._update_check_task = asyncio.create_task(self._version_check_loop())
+
+    async def _send_setup_hub_if_first_run(self) -> None:
+        """Send the setup hub to the admin when no channel is configured yet."""
         if not self.video_store.get_channel_handles_set():
             try:
                 chat_id = self.admin_chat_target
@@ -292,7 +292,6 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
             except Exception as e:
                 logger.error(f"Failed to send first-run message: {e}")
 
-        self._update_check_task = asyncio.create_task(self._version_check_loop())
 
     async def stop(self) -> None:
         """Stop the bot."""

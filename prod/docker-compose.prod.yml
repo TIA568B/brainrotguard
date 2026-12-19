@@ -15,12 +15,37 @@ services:
     environment:
       - BRG_HTTPS_ONLY=1
       - BRG_FORWARDED_ALLOW_IPS=172.31.40.1   # the bridge gateway = how the host proxy appears to the container
+      - BRG_NOTIFY_BACKEND=signal
+      - BRG_SIGNAL_URL=http://signal-cli:8080
     volumes:
       - kidsafe_prod_db:/app/db
-    networks: [prod]
+    networks: [prod, signal_internal]
+    depends_on: [signal-cli]
+
+  # signal-cli JSON-RPC daemon. No published port: only the app reaches it, over signal_internal.
+  # Its volume holds the Signal account keys: private, backed up by prod/backup.sh, never printed.
+  signal-cli:
+    build: ${REPO_DIR:?set REPO_DIR}/signal
+    image: kidsafe-signal:0.14.11
+    container_name: kidsafe-signal
+    restart: unless-stopped
+    user: "1001:1001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp:size=256m,mode=1777,exec"]
+    mem_limit: 512m
+    volumes:
+      - kidsafe_prod_signal:/var/lib/signal-cli
+    networks:
+      signal_internal:
+        aliases: [signal-cli]
+      signal_egress: {}
 volumes:
   kidsafe_prod_db:
     name: kidsafe-prod-db
+  kidsafe_prod_signal:
+    name: kidsafe-prod-signal
 networks:
   prod:
     name: kidsafe-prod-net
@@ -29,3 +54,8 @@ networks:
       config:
         - subnet: 172.31.40.0/24
           gateway: 172.31.40.1
+  signal_internal:            # app <-> signal-cli only; no route out
+    name: kidsafe-prod-signal-int
+    internal: true
+  signal_egress:              # signal-cli -> Signal servers
+    name: kidsafe-prod-signal-egress
