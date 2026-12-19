@@ -159,30 +159,60 @@ Signal replaces Telegram as the default chat backend (`BRG_NOTIFY_BACKEND=signal
 | Backup | `prod/backup.sh` stops signal-cli for a few seconds and writes `prod/backups/signal-<stamp>.tgz` (mode 600, newest 14 kept). Encrypt any copy that leaves this machine. |
 | Env (`prod/.env`) | `BRG_SIGNAL_ACCOUNT` = linked account number (E.164). `BRG_SIGNAL_ADMIN` = comma list of numbers allowed to approve and run commands (default: the account). |
 
-### Linking (one time, needs the parent's phone)
-1. Deploy the branch (below), so both containers run.
-2. On the phone, open Signal > Settings > Linked devices > "+" (Link new device).
-3. Run `prod/signal_link.sh`. It writes `prod/signal-link.png`, prints the path, and waits up to 120 s. Scan the QR within about 60 s.
-4. After the scan, the script saves the account number in `prod/.env`, deletes the PNG, restarts signal-cli and recreates the app.
-5. In Signal, send `/help` to yourself (Note to Self).
+### Setup with a separate KidSafe number (chosen): register, then make the approvals group
+KidSafe has its own number, `+44KIDSAFE_NUMBER`. It must be able to receive an SMS or a voice call. Registration runs through the running daemon's JSON-RPC (`register` and `verify` in multi-account mode). This is the safe way: the daemon is the only process that uses its data folder, and the new account is picked up without a restart. The captcha link and the SMS code are secrets: the scripts read them hidden from stdin, and they are never in argv, env, files, logs or shell history.
+
+1. **Captcha** (you, in a browser): open [signalcaptchas.org](https://signalcaptchas.org/registration/generate.html) and solve it. Right-click "Open Signal" and copy the link. It starts with `signalcaptcha://` and expires after a few minutes.
+2. **Register:**
+
+   ```
+   prod/signal_register.sh register +44KIDSAFE_NUMBER
+   ```
+
+   Paste the link when asked (it is not shown). Signal then texts a 6-digit code to the KidSafe SIM. If no SMS arrives, wait 60 s and run it again with `--voice` (this needs a fresh captcha).
+3. **Verify**, with the admin numbers (you and your partner, in E.164):
+
+   ```
+   prod/signal_register.sh verify +44KIDSAFE_NUMBER +44YOU,+44PARTNER
+   ```
+
+   Type the code when asked. The script then:
+   - saves `BRG_SIGNAL_ACCOUNT` and `BRG_SIGNAL_ADMIN` in `prod/.env`;
+   - names the profile "KidSafe";
+   - restarts signal-cli and the app;
+   - prints the status.
+
+   Add `--pin` at the end if the number once had a Signal registration lock.
+4. **Group:**
+
+   ```
+   prod/signal_make_group.sh +44YOU +44PARTNER
+   ```
+
+   This creates "KidSafe approvals", saves `BRG_SIGNAL_GROUP_ID`, restarts the app and posts a welcome message. In the group, KidSafe is the only admin, only admins can add members, and the invite link is off.
+5. **On both phones:** accept the message request / group invite from KidSafe, then send `/help` in the group.
+
+`prod/signal_register.sh status` lists the accounts signal-cli knows and shows the prod status.
 
 ### Using it
-- Approval requests arrive in Note to Self with reply codes:
+- Approval requests go to the group, with reply codes:
   - `A 12` approves (Fun), `E 12` approves (Edu), `D 12` denies, `B 12` blocks the channel;
-  - `12 4` presses option 4 of message #12.
-  - Codes are single use and expire after 24 h.
-- All Telegram commands work the same way, for example `/pending`, `/child toddler Kid on`, `/child gate Kid 2`, `/child pin Kid 1234` and `/time`.
-- Accepted input: Note to Self from the linked account, or a direct message from a number in `BRG_SIGNAL_ADMIN`. Groups, strangers and your chats with other people are ignored and never logged.
+  - `12 4` picks option 4 of message #12.
+  - Either parent can answer. A code works once (the other parent gets "used/expired"), and it expires after 24 h.
+- All Telegram commands work the same way in the group, for example `/pending`, `/child toddler Kid on`, `/child gate Kid 2`, `/child pin Kid 1234` and `/time`.
+- Accepted only when BOTH are true: the message is in the approvals group (or is a direct message to KidSafe), AND the sender is in `BRG_SIGNAL_ADMIN`. A stranger added to the group, every other group, and all other senders are ignored and never logged.
+- Direct messages from an allow-listed admin also work, and answers go back to that DM. This is a fallback if the group breaks.
 - Duplicate or old (over 10 min) messages are dropped, and each sender is limited to 20 messages a minute.
-- Normal notes to yourself that are not commands or codes are ignored.
+- A `/child pin` sent in the group is visible to both parents in the chat history.
 
-### Privacy note
-A linked device receives everything your Signal account receives. signal-cli keeps the last 1000 events in memory, and they are readable on the internal network, which only the app joins. The app reads only Note to Self and admin direct messages. To avoid this entirely, register a separate number for KidSafe (`signal-cli register`, needs SMS) and set `BRG_SIGNAL_ADMIN` to your own number.
+### Alternative: link to your own account (`prod/signal_link.sh`, not used)
+`prod/signal_link.sh` links signal-cli as a secondary device of an existing account (QR scan within about 60 s). Then approvals arrive in Note to Self. Privacy cost: a linked device receives everything that account receives, and signal-cli keeps the last 1000 events in memory. This is why a separate number was chosen.
 
-### Deploy Signal to prod
-Prod was not changed by this branch. To deploy, after review:
-
-```
-cd /home/dc/KidSafe && git checkout kidsafe-signal && prod/update.sh      # builds app + signal-cli, gates, health check
-prod/signal_link.sh                                                      # with the phone ready
-```
+### Deploy state
+- `kidsafe-signal` was deployed to prod on 2026-12-19: `prod/backup.sh`, then `prod/update.sh` from a checkout of `kidsafe-signal`. Gates: SCA 0, SAST 0 critical/high. Both containers are healthy with 0 restarts.
+- signal-cli runs with no account until registration. The app logs "Signal not configured" and works exactly as before.
+- The checkout `/home/dc/KidSafe` is now on branch `kidsafe-signal`, and prod builds from it. The nightly upstream sync still updates `kidsafe-toddler`. Merge that into `kidsafe-signal` when you want upstream changes in prod.
+- **Rollback:**
+  - `prod/rollback.sh` switches the app to `kidsafe-prod:rollback`, the image from before the last `update.sh`.
+  - `prod/rollback.sh kidsafe-prod:before-rollback` undoes it.
+  - Tested on 2026-12-19: switching to the pre-Signal image and back left the app healthy both times.

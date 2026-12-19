@@ -78,3 +78,25 @@ Signal replaces Telegram for approvals and admin commands.
   - The volume backup worked.
   - Two image problems were found and fixed: `/tmp` needed 256 MB and `exec`.
 - Not done: linking to the real account, a real message round trip, and any change to prod.
+
+## Signal: separate number + approvals group (it_53409768)
+
+- Group support in `bot/signal_bot.py`, configured with `BRG_SIGNAL_GROUP_ID`.
+  - Notifications go to the group.
+  - A message is accepted only if its sender is in `BRG_SIGNAL_ADMIN` AND it was written in that group or as a direct message to KidSafe.
+  - Every other group, and strangers inside the group, are ignored.
+  - Rate limits now count per sender, so two parents do not share one limit.
+  - The admin check also requires the sender to be on the allow-list.
+- `prod/signal_register.sh` (`register`, `verify`, `status`) uses the daemon's JSON-RPC. The captcha and the code are read hidden from stdin and never stored.
+- `prod/signal_make_group.sh` creates the group: KidSafe is the only admin, only admins can add members, and the invite link is off. The group id goes into `prod/.env`.
+- `prod/rollback.sh` switches the app image (default `kidsafe-prod:rollback`) and waits for health.
+- `prod/lib.sh` has new helpers: `sig_rpc`, `env_set`/`env_get`, `read_secret` and `is_e164`.
+- Tests: 9 Signal tests, 369 in total, all pass. New ones:
+  - group filter: allow-listed member OK, stranger in the group ignored, other group ignored;
+  - group end to end with the fake daemon: the request goes to the group, a stranger and another group cannot approve, the partner approves, the code is then spent for the other parent, the other parent denies a second request, a command works in the group, and an admin DM gets its answer in the DM.
+- Deploy:
+  - Staging-style stack (throwaway, no account): both containers healthy with 0 restarts, toddler view 200, `listAccounts` returned `[]`.
+  - Prod: backup, `update.sh` (gates 0/0), both containers healthy.
+  - Smoke over the tailnet URL: toddler 200; a wrong gate answer was rejected and settings stayed locked; both right answers opened settings.
+  - Rollback tested both ways.
+- Not done: registration, group creation and a real message round trip. These wait for the captcha, the SMS code and the two admin numbers.

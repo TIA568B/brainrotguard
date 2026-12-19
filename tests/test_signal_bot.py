@@ -11,14 +11,20 @@ import pytest
 from aiohttp import web
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
-from bot.signal_bot import (InboundGuard, ReplyCodes, SignalBot, extract_admin_text, md2_to_plain,
-                            signal_config_from_env)
+from bot.signal_bot import (InboundGuard, ReplyCodes, SignalBot, extract_admin_text, group_chat,
+                            md2_to_plain, signal_config_from_env)
 from data.pinhash import is_hashed
 from data.video_store import VideoStore
 
 ACC = "+447700900001"      # linked account (owner)
 ADMIN2 = "+447700900002"   # second admin, direct messages
 STRANGER = "+447700900666"
+GROUP = "R3JvdXBJZEZvcktpZFNhZmVBcHByb3ZhbHM="
+OTHER_GROUP = "T3RoZXJHcm91cElkTm90T3Vyc0F0QWxsMTI="
+
+
+def in_group(src, text, gid=GROUP, ts=None):
+    return dm(src, text, ts=ts, groupInfo={"groupId": gid, "type": "DELIVER"})
 
 
 def now_ms():
@@ -57,8 +63,8 @@ def test_config_from_env():
 
 def test_inbound_filter_allow_list():
     admins = [ACC, ADMIN2]
-    assert extract_admin_text(dm(ADMIN2, "/help"), ACC, admins)[:2] == (ADMIN2, "/help")
-    assert extract_admin_text(note_to_self("/help"), ACC, admins)[:2] == (ACC, "/help")
+    assert extract_admin_text(dm(ADMIN2, "/help"), ACC, admins)[:3] == (ADMIN2, ADMIN2, "/help")
+    assert extract_admin_text(note_to_self("/help"), ACC, admins)[:3] == (ACC, ACC, "/help")
     assert extract_admin_text(dm(STRANGER, "/child pin Kid 1"), ACC, admins) is None
     assert extract_admin_text(dm(ADMIN2, "/help", groupInfo={"groupId": "x"}), ACC, admins) is None
     assert extract_admin_text(dm(ADMIN2, "/help", groupV2={"id": "x"}), ACC, admins) is None
@@ -69,6 +75,19 @@ def test_inbound_filter_allow_list():
     other_acc = dm(ADMIN2, "/help"); other_acc["account"] = "+447700900999"
     assert extract_admin_text(other_acc, ACC, admins) is None
     assert extract_admin_text({"envelope": {"sourceNumber": ADMIN2, "receiptMessage": {}}}, ACC, admins) is None
+
+
+def test_group_filter():
+    admins = [ADMIN2, ACC]
+    assert extract_admin_text(in_group(ADMIN2, "A 1"), ACC, admins, GROUP)[:3] == \
+        (group_chat(GROUP), ADMIN2, "A 1")
+    assert extract_admin_text(in_group(STRANGER, "A 1"), ACC, admins, GROUP) is None
+    assert extract_admin_text(in_group(ADMIN2, "A 1", gid=OTHER_GROUP), ACC, admins, GROUP) is None
+    assert extract_admin_text(in_group(ADMIN2, "A 1"), ACC, admins, "") is None   # no group set
+    cfg = signal_config_from_env({"BRG_SIGNAL_ACCOUNT": "+447700900010", "BRG_SIGNAL_ADMIN": ADMIN2,
+                                  "BRG_SIGNAL_GROUP_ID": GROUP})
+    assert cfg["group"] == GROUP
+    assert signal_config_from_env({"BRG_SIGNAL_ACCOUNT": "+447700900010", "BRG_SIGNAL_GROUP_ID": "bad id!"}) is None
 
 
 def test_guard_replay_stale_and_rate():
@@ -109,14 +128,15 @@ def test_reply_codes():
 # --- end to end against a fake signal-cli daemon ---
 
 class FakeSignal:
-    def __init__(self):
+    def __init__(self, account=ACC):
+        self.account = account
         self.sent = []
         self.queue: asyncio.Queue = asyncio.Queue()
         self.ids = 0
 
     async def rpc(self, request):
         body = await request.json()
-        assert body["jsonrpc"] == "2.0" and body["params"]["account"] == ACC
+        assert body["jsonrpc"] == "2.0" and body["params"]["account"] == self.account
         if body["method"] == "send":
             self.sent.append(body["params"])
         return web.json_response({"jsonrpc": "2.0", "id": body["id"], "result": {"timestamp": now_ms()}})
@@ -233,3 +253,67 @@ def test_app_runs_with_no_backend(monkeypatch, tmp_path):
     monkeypatch.setenv("BRG_SIGNAL_ACCOUNT", ACC)
     assert type(g._make_bot()).__name__ == "SignalBot"
     g.video_store.close()
+
+
+def test_group_end_to_end_with_fake_daemon(store):
+    """Approvals go to the group; an allow-listed member approves; a stranger in the group and
+    another group are ignored; a DM from an allow-listed admin still works."""
+    KIDSAFE, YOU, PARTNER = "+447700900010", "+447700900011", "+447700900012"
+
+    async def run():
+        fake = FakeSignal(account=KIDSAFE)
+        app = web.Application()
+        app.router.add_post("/api/v1/rpc", fake.rpc)
+        app.router.add_get("/api/v1/events", fake.events)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        port = site._server.sockets[0].getsockname()[1]
+        cfg = {"url": f"http://127.0.0.1:{port}", "account": KIDSAFE, "admins": [YOU, PARTNER], "group": GROUP}
+        bot = SignalBot(cfg, video_store=store)
+        await bot.start()
+
+        def ev(src, text, gid=GROUP):
+            e = in_group(src, text, gid=gid) if gid else dm(src, text)
+            e["account"] = KIDSAFE
+            return e
+        try:
+            for vid in ("aaaaaaaaaaa", "bbbbbbbbbbb"):
+                store.add_video(video_id=vid, title=f"Song {vid[0]}", channel_name="Ch", duration=60, profile_id="kid")
+            await bot.notify_new_request(store.get_video("aaaaaaaaaaa", "kid"), profile_id="kid")
+            sent = fake.sent[-1]
+            assert sent.get("groupId") == GROUP and "recipient" not in sent
+            ref = int(re.search(r"#(\d+) reply with", sent["message"]).group(1))
+            # stranger in the group, and an allow-listed admin in another group: ignored
+            await fake.queue.put(ev(STRANGER, f"A {ref}"))
+            await fake.queue.put(ev(PARTNER, f"A {ref}", gid=OTHER_GROUP))
+            await fake.queue.put(ev(STRANGER, "/child pin Kid 0000"))
+            await asyncio.sleep(0.3)
+            assert store.get_video("aaaaaaaaaaa", "kid")["status"] == "pending"
+            assert not store.get_profile("kid")["pin"]
+            # allow-listed partner approves in the group
+            await fake.queue.put(ev(PARTNER, f"A {ref}"))
+            assert await _wait(lambda: store.get_video("aaaaaaaaaaa", "kid")["status"] == "approved")
+            # the code is spent for the other parent too
+            n = len(fake.sent)
+            await fake.queue.put(ev(YOU, f"D {ref}"))
+            assert await _wait(lambda: len(fake.sent) > n)
+            assert "expired" in fake.sent[-1]["message"] and fake.sent[-1]["groupId"] == GROUP
+            # second request denied by the other parent
+            await bot.notify_new_request(store.get_video("bbbbbbbbbbb", "kid"), profile_id="kid")
+            ref2 = int(re.search(r"#(\d+) reply with", fake.sent[-1]["message"]).group(1))
+            await fake.queue.put(ev(YOU, f"D {ref2}"))
+            assert await _wait(lambda: store.get_video("bbbbbbbbbbb", "kid")["status"] == "denied")
+            # commands from the group work; DM from an admin works and answers in the DM
+            await fake.queue.put(ev(YOU, "/child gate Kid 2"))
+            assert await _wait(lambda: store.get_profile("kid")["gate_level"] == 2)
+            n = len(fake.sent)
+            await fake.queue.put(ev(PARTNER, "/help", gid=None))
+            assert await _wait(lambda: len(fake.sent) > n)
+            assert fake.sent[-1].get("recipient") == [PARTNER]
+        finally:
+            await bot.stop()
+            await runner.cleanup()
+
+    asyncio.run(run())
