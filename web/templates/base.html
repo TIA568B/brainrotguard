@@ -42,6 +42,12 @@
             <button type="submit" class="btn-primary header-search-btn">{{ t("Search") }}</button>
         </form>
         {% endif %}
+        {% if toddler_adult %}
+        <form action="/toddler/lock" method="POST" class="toddler-back-form">
+            <input type="hidden" name="csrf_token" value="{{ toddler_csrf }}">
+            <button type="submit" class="btn-primary toddler-back-btn">{{ t("Back to toddler mode") }}</button>
+        </form>
+        {% endif %}
         {% if child_name and not toddler_locked %}
         <div class="avatar-dropdown-wrap">
             <button type="button" class="profile-badge avatar-toggle" data-action="toggle-avatar">

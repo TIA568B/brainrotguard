@@ -100,11 +100,16 @@ def base_ctx(request: Request) -> dict:
             if avatar_color:
                 request.session["avatar_color"] = avatar_color
     toddler_locked = False
+    toddler_adult = False   # toddler profile with the parent gate open: show a way back to toddler mode
     if vs and request.session.get("child_id"):
-        toddler_locked = is_toddler_locked(request.session, vs.get_profile(request.session["child_id"]))
+        prof = vs.get_profile(request.session["child_id"])
+        toddler_locked = is_toddler_locked(request.session, prof)
+        toddler_adult = bool(prof and prof.get("toddler_mode")) and not toddler_locked
     return {
         "request": request,
         "toddler_locked": toddler_locked,
+        "toddler_adult": toddler_adult,
+        "toddler_csrf": get_csrf_token(request) if toddler_adult else "",
         "locale": locale,
         "time_format": normalize_time_format(getattr(request.app.state, "time_format", "locale")),
         "child_name": get_child_name(request),

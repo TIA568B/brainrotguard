@@ -121,6 +121,37 @@ How it works:
 - Only `build_catalog` output is used (the profile's approved content, as before). The gate, its levels and the settings page are unchanged.
 - Files: `web/routers/toddler.py`, `web/templates/toddler_home.html`, `web/static/toddler.css`, `web/static/toddler.js`, `tests/test_toddler.py`.
 
+## Toddler player, end screen, gate on every adult route (added to the same item)
+
+Player (`web/static/toddler.js`, `web/templates/_toddler_player.html`, `toddler_play.html`, `web/routers/toddler.py`):
+- A tile tap opens a full-viewport layer inside the toddler home (not `/watch`). The iframe is created inside the tap handler, so the browser counts autoplay as user-started. The layer is `position: fixed; inset: 0`. The Fullscreen API (`requestFullscreen`, `webkit` prefix) is tried on top. If the device refuses, the fixed layer still fills the screen.
+- Tile links are `/toddler/play/ID`. That route renders the same player as a page (deep link, reload, no-JS). Without JS the player cannot start, as YouTube needs script.
+- The embed uses the same host as the normal watch page (`embed_host`, default youtube-nocookie) and the same iframe API proxy `/api/yt-iframe-api.js`. Parameters: `autoplay=1&controls=0&disablekb=1&fs=0&rel=0&iv_load_policy=3&modestbranding=1&playsinline=1&enablejsapi=1`. The iframe is sandboxed without `allow-popups` or `allow-top-navigation`, and a transparent shield covers it, so a tap cannot reach YouTube's title, logo or links.
+- One huge Home button (top left, at least 64px). If autoplay is refused (or the video is paused), one giant play button shows. A tap on it starts the video and tries fullscreen.
+- At the end the player is removed (no YouTube end card can show) and the end screen shows 6 tiles plus a Home button. Tapping a tile plays it the same way.
+- `POST /toddler/api/play/ID` (CSRF header): checks that the video is in this profile's approved list, the time budget and allowed hours (same rules as `/watch`), counts the view, and sets the session "watching" id so the existing heartbeat works. The player sends the heartbeat every 10 s. A 403 or `remaining == 0` returns to the home, which then shows the sleep icon.
+- `GET /toddler/api/next/ID`: up to 6 random approved videos, never `ID`, from the same approved list as the home (`_rng` is injectable for tests). Fewer than 6 others gives fewer tiles.
+
+Gate (`web/middleware.py`, `web/helpers.py`, `web/templates/base.html`):
+- For a toddler profile with the gate closed, every route outside `/toddler`, `/toddler/*`, `/static/*`, the heartbeat, the status poll and the two YouTube script proxies now redirects to `/toddler/gate` (APIs get 403). The old `/watch/` exception is gone. `/` goes to the toddler home, so the app icon does not land on the gate.
+- The gate steps, levels, rate limits and server-side answers are unchanged. After the gate, adult mode lasts 10 minutes as before. In adult mode the header of every normal page shows "Back to toddler mode" (POST `/toddler/lock`, CSRF). The gear on the toddler home starts the gate.
+- Non-toddler profiles are not affected.
+
+CSP changes: none. `script-src 'self' 'nonce-...'` already covers `/static/toddler.js` and `/api/yt-iframe-api.js`; `frame-src` already lists youtube-nocookie. No inline script, `style=` or `on...=` was added (a test checks it).
+
+Verification:
+- Tests in Docker, no network: 399 pass (was 374).
+- Staging copy, 60 synthetic approved + 5 pending videos: `/watch`, `/pending`, `/search`, `/history` redirect to `/toddler/gate`; `/` goes to `/toddler`; an unapproved id cannot be played; `/static/toddler.js` is served with the strict CSP. Headless Chromium driven over DevTools at 1280x800 and 800x1280 with a fake YT player object: a tile tap opens the layer, the URL stays `/toddler`, the iframe URL and sandbox are as above, the end screen shows 6 distinct tiles without the current video, Back closes the layer, nothing scrolls, no CSP violation was logged.
+- NOT verified (no device, and no YouTube round trip from the test browser): real autoplay on iPad Safari and Android Chrome, real Fullscreen API behaviour, that YouTube really shows no end card or links, real thumbnails, swipe on a touch screen, the real `ENDED` event.
+- Manual steps on the tablet (toddler profile):
+  1. Open the toddler home and tap a tile. The video should start by itself, fill the screen, and show only a Home button.
+  2. If it does not start, a big yellow play button should appear. Tap it. Check it then plays.
+  3. Tap the video area and the corners. Nothing should open, and no YouTube title or logo should be tappable.
+  4. Let a short video end. Six other tiles and a Home button should show, never the one just played. Tap one. Reload the home and check the order changes.
+  5. Type `/watch/<an approved id>` in the address bar. You should land on the maths question.
+  6. Pass the gate (maths, then word). Check the normal pages work for 10 minutes, the header shows "Back to toddler mode", and it returns to the toddler home.
+  7. Rotate the tablet at each step.
+
 Verification:
 - Tests in Docker, no network: 382 pass (was 374; 8 new in `tests/test_toddler.py`: 6-page cap, 8 per page, random order per load, fixed seed, injectable seed, short content hides pages and dots, no "load more", only approved content, labels, CSP strict).
 - Staging copy (`security/refresh_staging.sh`, `127.0.0.1:18080`) with 60 synthetic approved and 5 pending videos: `/toddler` gives 6 pages x 8 tiles, no pending ids, two loads give different orders, CSP header present. Screenshots with headless Chromium at 1280x800 and 800x1280: one page fills the screen, no scroll.

@@ -2,19 +2,22 @@
 
 import random
 
-from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Form, Header, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from web import gate
 from web.cache import build_catalog
 from web.deps import get_child_store
-from web.helpers import base_ctx, get_csrf_token, get_time_limit_info, get_schedule_info, validate_csrf
+from web.helpers import (VIDEO_ID_RE, base_ctx, get_csrf_token, get_time_limit_info, get_schedule_info,
+                         get_category_time_info, resolve_video_category, validate_csrf)
 from web.shared import limiter, templates
 
 router = APIRouter()
 PAGE_SIZE = 8       # tiles per page: 4 columns x 2 rows landscape, 2 x 4 portrait
 MAX_PAGES = 6       # the home screen never shows more than this many pages
+END_SCREEN_SIZE = 6   # videos offered when playback ends
 _SEED_MAX = 2**31
+_rng = random.SystemRandom()  # nosec B311 - tests replace this to fix the end-screen pick
 
 
 def _new_seed() -> int:
@@ -64,7 +67,97 @@ async def toddler_home(request: Request, page: int = 0, seed: int | None = None)
         "page": page,
         "seed": seed,
         "gate_open": gate.gate_is_open(request.session),
+        **_player_ctx(request),
     })
+
+
+def _player_ctx(request: Request) -> dict:
+    return {"csrf_token": get_csrf_token(request), "autoplay_id": ""}
+
+
+def _approved(request: Request, cs) -> list[dict]:
+    """The profile's approved videos (what the home shows). Nothing else is ever offered."""
+    return [v for v in build_catalog(request.app.state, profile_id=cs.profile_id) if v.get("video_id")]
+
+
+def _may_play_now(request: Request, cs, video: dict) -> bool:
+    """Same limits as the normal watch page: category or daily time budget, and allowed hours."""
+    wl_cfg = request.app.state.wl_config
+    cat_info = get_category_time_info(store=cs, wl_cfg=wl_cfg)
+    if cat_info:
+        if cat_info["categories"].get(resolve_video_category(video, store=cs), {}).get("exceeded"):
+            return False
+    else:
+        ti = get_time_limit_info(store=cs, wl_cfg=wl_cfg)
+        if ti and ti["exceeded"]:
+            return False
+    sched = get_schedule_info(store=cs, wl_cfg=wl_cfg)
+    return not (sched and not sched["allowed"])
+
+
+def _playable(request: Request, video_id: str):
+    """(child_store, video row) when this toddler profile may play `video_id` now, else None."""
+    profile = _profile(request)
+    if not profile or not profile.get("toddler_mode") or not VIDEO_ID_RE.match(video_id):
+        return None
+    cs = get_child_store(request)
+    entry = next((v for v in _approved(request, cs) if v["video_id"] == video_id), None)
+    if not entry:
+        return None
+    video = cs.get_video(video_id)
+    if not video:   # approved through an allowed channel feed but not stored yet (as /watch does)
+        cs.add_video(video_id=video_id, title=entry.get("title") or "", channel_name=entry.get("channel_name") or "",
+                     thumbnail_url=entry.get("thumbnail_url"), duration=entry.get("duration"),
+                     channel_id=entry.get("channel_id"), is_short=bool(entry.get("is_short")))
+        cs.update_status(video_id, "approved")
+        video = cs.get_video(video_id)
+    if not video or video["status"] != "approved" or not _may_play_now(request, cs, video):
+        return None
+    return cs, video
+
+
+@router.get("/toddler/play/{video_id}", response_class=HTMLResponse)
+async def toddler_play(request: Request, video_id: str):
+    """Full-screen toddler player as a page (deep link, reload, no-JS fallback). The home opens it as an overlay."""
+    profile = _profile(request)
+    if not profile or not profile.get("toddler_mode"):
+        return RedirectResponse(url="/", status_code=303)
+    ok = _playable(request, video_id)
+    if not ok:
+        return RedirectResponse(url="/toddler", status_code=303)
+    cs, video = ok
+    cs.record_view(video_id)
+    request.session["watching"] = video_id
+    return templates.TemplateResponse(request, "toddler_play.html", {
+        **base_ctx(request), **_player_ctx(request), "autoplay_id": video_id,
+    })
+
+
+@router.post("/toddler/api/play/{video_id}")
+async def toddler_play_register(request: Request, video_id: str, x_csrf_token: str = Header("")):
+    """The overlay calls this when a tile is tapped: checks limits, counts the view, lets heartbeats through."""
+    if not validate_csrf(request, x_csrf_token):
+        return JSONResponse({"error": "csrf"}, status_code=403)
+    ok = _playable(request, video_id)
+    if not ok:
+        return JSONResponse({"error": "not_allowed"}, status_code=403)
+    ok[0].record_view(video_id)
+    request.session["watching"] = video_id
+    return JSONResponse({"ok": True})
+
+
+@router.get("/toddler/api/next/{video_id}")
+async def toddler_next(request: Request, video_id: str):
+    """Six other approved videos for the end screen: random each call, never `video_id`."""
+    profile = _profile(request)
+    if not profile or not profile.get("toddler_mode") or not VIDEO_ID_RE.match(video_id):
+        return JSONResponse({"error": "not_allowed"}, status_code=403)
+    cs = get_child_store(request)
+    others = [v for v in _approved(request, cs) if v["video_id"] != video_id]
+    pick = _rng.sample(others, min(END_SCREEN_SIZE, len(others)))
+    return JSONResponse({"videos": [
+        {"video_id": v["video_id"], "thumbnail_url": v.get("thumbnail_url") or "", "title": v.get("title") or ""}
+        for v in pick]})
 
 
 def _render_gate(request: Request, profile: dict, *, wrong: bool = False, status: int = 200):

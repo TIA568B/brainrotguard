@@ -9,7 +9,7 @@
     {% set pi = loop.index0 %}
     <section class="tpage tgrid{% if pi == page %} on{% endif %}" id="p{{ pi + 1 }}" aria-label="{{ t('Page') }} {{ pi + 1 }} / {{ pages|length }}">
         {% for v in pg %}
-        <a class="tile c{{ loop.index0 % 4 }}" href="/watch/{{ v.video_id }}" aria-label="{{ v.title }}">
+        <a class="tile c{{ loop.index0 % 4 }}" href="/toddler/play/{{ v.video_id }}" data-vid="{{ v.video_id }}" aria-label="{{ v.title }}">
             {% if v.thumbnail_url %}<img src="{{ v.thumbnail_url }}" alt="" class="tthumb"{% if pi != page %} loading="lazy"{% endif %}>{% else %}<span class="ticon">&#x1F3AC;</span>{% endif %}
             <span class="tplay" aria-hidden="true">&#x25B6;</span>
         </a>
@@ -34,5 +34,6 @@
     <a class="tbtn tnext{% if page == last %} tbtn-off{% endif %}" id="tnext" href="/toddler?page={{ [page + 1, last]|min }}&amp;seed={{ seed }}" aria-label="{{ t('Next') }}">&#x27A1;&#xFE0F;</a>
     {% endif %}
 </nav>
+{% include "_toddler_player.html" %}
 <script src="/static/toddler.js"></script>
 {% endblock %}
