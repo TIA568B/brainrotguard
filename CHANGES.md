@@ -304,3 +304,10 @@ The user's commit 62761ae (one player for the whole visit) replaces the `/toddle
 
 - On a toddler profile's grown-up pages (after the gate), "Back to toddler mode" is now a big floating lilac button with a house icon in the bottom-right corner (72 px tall; 64 px on phones), instead of a small button in the header. It still locks the gate and returns to the toddler grid. Pages get extra bottom padding so nothing ends up under it.
 - Checked in a browser on the home and watch pages at iPad landscape, iPad portrait and phone sizes; after tapping it the gear asks for the puzzle again.
+
+## `/top`: most watched channels and videos
+
+- `/top` (last 7 days), `/top <N>` (up to 180 days, how long watch history is kept), `/top today`, `/top month`. Per child, with the usual child picker when there are several. Ranks by minutes watched from the watch log: total for the period, the top 10 channels (minutes, how many of their videos) and the top 10 videos (channel, minutes). Days follow the configured time zone.
+- `VideoStore.get_top_watched(start_utc, end_utc, profile_id, limit)` returns (channels, videos, total minutes); channels are grouped by channel id, or by name when there is none.
+- Open counts (`videos.view_count`) are lifetime totals, not per period, so they are left out.
+- Tests: `tests/test_top.py` (4).

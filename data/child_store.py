@@ -110,6 +110,9 @@ class ChildStore:
     def get_daily_watch_minutes(self, date_str, utc_bounds=None):
         return self._store.get_daily_watch_minutes(date_str, utc_bounds, profile_id=self.profile_id)
 
+    def get_top_watched(self, start_utc, end_utc, limit=10):
+        return self._store.get_top_watched(start_utc, end_utc, profile_id=self.profile_id, limit=limit)
+
     def get_daily_watch_breakdown(self, date_str, utc_bounds=None):
         return self._store.get_daily_watch_breakdown(date_str, utc_bounds, profile_id=self.profile_id)
 

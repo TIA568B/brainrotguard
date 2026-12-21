@@ -919,6 +919,33 @@ class VideoStore:
             total_seconds = cursor.fetchone()[0]
             return total_seconds / 60.0
 
+    def get_top_watched(self, start_utc: str, end_utc: str, profile_id: str = "default",
+                        limit: int = 10) -> tuple[list[dict], list[dict], float]:
+        """(top channels, top videos, total minutes) by watch time between two UTC timestamps, most watched first.
+
+        Channels: {name, channel_id, minutes, videos}; videos: {video_id, title, channel_name, channel_id, minutes}.
+        """
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT w.video_id, SUM(w.duration) AS sec, v.title, v.channel_name, v.channel_id "
+                "FROM watch_log w "
+                "LEFT JOIN videos v ON w.video_id = v.video_id AND v.profile_id = ? "
+                "WHERE w.profile_id = ? AND w.watched_at >= ? AND w.watched_at < ? "
+                "GROUP BY w.video_id HAVING sec > 0 ORDER BY sec DESC",
+                (profile_id, profile_id, start_utc, end_utc),
+            ).fetchall()
+        videos = [{"video_id": r[0], "minutes": r[1] / 60.0, "title": r[2] or r[0],
+                   "channel_name": r[3] or "Unknown", "channel_id": r[4] or ""} for r in rows]
+        channels: dict[str, dict] = {}
+        for v in videos:
+            key = v["channel_id"] or v["channel_name"].lower()
+            ch = channels.setdefault(key, {"name": v["channel_name"], "channel_id": v["channel_id"],
+                                           "minutes": 0.0, "videos": 0})
+            ch["minutes"] += v["minutes"]
+            ch["videos"] += 1
+        top_channels = sorted(channels.values(), key=lambda c: c["minutes"], reverse=True)
+        return top_channels[:limit], videos[:limit], sum(v["minutes"] for v in videos)
+
     def get_daily_watch_breakdown(self, date_str: str, utc_bounds: tuple[str, str] | None = None,
                                   profile_id: str = "default") -> list[dict]:
         """Per-video watch time for a date and profile."""

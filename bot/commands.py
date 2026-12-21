@@ -229,6 +229,7 @@ class CommandsMixin:
                 "`/approved` - List approved videos\n"
                 "`/stats` - Usage statistics\n"
                 "`/watch [yesterday|N]` - Watch activity & time budget\n"
+                "`/top [days|today|month]` - Most watched channels & videos\n"
                 "`/logs [days|today]` - Activity report\n"
                 "`/changelog` - Latest changes\n\n"
                 "**Channel:**\n"

@@ -96,6 +96,8 @@ You can either set separate limits per category (edu vs fun) or a single combine
 | `/watch` | Today's watch activity grouped by edu/fun with per-category progress bars |
 | `/watch yesterday` | Yesterday's watch activity |
 | `/watch <N>` | Watch activity for N days ago |
+| `/top` | Most watched channels and videos in the last 7 days, by minutes watched: the top 10 channels (with how many of their videos were watched) and the top 10 videos |
+| `/top <N>` | The same for the last N days (up to 180, how long watch history is kept). Also `/top today` and `/top month` (30 days) |
 | `/logs [days\|today]` | Activity report for a given period |
 
 ## Stop Now

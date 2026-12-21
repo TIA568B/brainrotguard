@@ -4,7 +4,7 @@ import logging
 
 from bot.ui import Context, Keyboard, Update
 
-from bot.helpers import _md, _answer_bg, _nav_row, _edit_msg, _channel_md_link, MD
+from bot.helpers import _md, _md_escape, _answer_bg, _nav_row, _edit_msg, _channel_md_link, MD
 from bot.timelimits import _progress_bar
 from i18n import format_month_day
 from utils import get_today_str, get_day_utc_bounds, get_bonus_minutes
@@ -12,8 +12,66 @@ from utils import get_today_str, get_day_utc_bounds, get_bonus_minutes
 logger = logging.getLogger(__name__)
 
 
+def _mins(minutes: float) -> str:
+    """'45 min', '2 h 5 min', or '<1 min'."""
+    m = round(minutes)
+    if m < 1:
+        return "<1 min"
+    h, m = divmod(m, 60)
+    return f"{h} h {m} min" if h and m else f"{h} h" if h else f"{m} min"
+
+
 class ActivityMixin:
     """Activity/reporting methods extracted from BrainRotGuardBot."""
+
+    # --- /top command ---
+
+    async def _cmd_top(self, update: Update, context: Context) -> None:
+        """Most watched channels and videos over the last N days (default 7), for one child."""
+        if not await self._require_admin(update):
+            return
+        arg = (context.args[0].lower() if context.args else "").rstrip("d")
+        if arg in ("", "week"):
+            days = 7
+        elif arg == "month":
+            days = 30
+        elif arg == "today":
+            days = 1
+        elif arg.isdigit() and int(arg) > 0:
+            days = min(int(arg), 180)        # watch history is kept for 180 days
+        else:
+            await update.effective_message.reply_text(
+                "Use /top for the last 7 days, or /top 30, /top today, /top month (up to 180 days).")
+            return
+
+        async def _inner(update, context, cs, profile):
+            import datetime as _dt
+            from zoneinfo import ZoneInfo
+            tz = self._get_tz()
+            today = _dt.datetime.now(ZoneInfo(tz) if tz else None).date()
+            first = (today - _dt.timedelta(days=days - 1)).strftime("%Y-%m-%d")
+            start, _ = get_day_utc_bounds(first, tz)
+            _, end = get_day_utc_bounds(today.strftime("%Y-%m-%d"), tz)
+            channels, videos, total = cs.get_top_watched(start, end, limit=10)
+
+            span = "today" if days == 1 else f"the last {days} days"
+            lines = [f"**Most watched, {span}{self._ctx_label(profile)}**"]
+            if not videos:
+                lines.append("\nNothing watched yet in this period.")
+            else:
+                lines.append(f"{_mins(total)} watched in total\n")
+                lines.append("**Channels**")
+                for i, c in enumerate(channels, 1):
+                    count = f"{c['videos']} video" + ("" if c["videos"] == 1 else "s")
+                    lines.append(f"{i}. **{_md_escape(c['name'])}** · {_mins(c['minutes'])} · {count}")
+                lines.append("\n**Videos**")
+                for i, v in enumerate(videos, 1):
+                    lines.append(f"{i}. {_md_escape(v['title'][:60])}")
+                    lines.append(f"   _{_md_escape(v['channel_name'])}_ · {_mins(v['minutes'])}")
+            await update.effective_message.reply_text(
+                "\n".join(lines), parse_mode=MD, disable_web_page_preview=True)
+
+        await self._with_child_context(update, context, _inner)
 
     # --- /watch command ---
 
