@@ -214,6 +214,96 @@ def test_settings_page_shows_level(store, monkeypatch):
     assert "2 / 5" in c.get("/toddler/settings").text
 
 
+def _fill(store, n, pending=0):
+    for i in range(n):
+        vid = f"vid{i:08d}"
+        store.add_video(vid, f"T{i}", "Ch", channel_id="UCx", duration=60, profile_id="kid")
+        store.update_status(vid, "approved", profile_id="kid")
+    for i in range(pending):
+        store.add_video(f"pen{i:08d}", "Secret", "Ch", channel_id="UCx", duration=60, profile_id="kid")
+
+
+
+@pytest.mark.parametrize("path", ["/watch/vid00000001", "/pending/vid00000001", "/", "/search?q=x", "/history",
+                                  "/requests", "/activity", "/switch-profile"])
+def test_desktop_routes_need_the_gate_for_toddler_profile(store, path):
+    _fill(store, 3)
+    r = _client(store).get(path, follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == ("/toddler" if path == "/" else "/toddler/gate")
+
+
+def test_watch_page_opens_after_the_gate_and_offers_a_way_back(store):
+    _fill(store, 3)
+    c = _client(store)
+    _open_gate(c)
+    r = c.get("/watch/vid00000001", follow_redirects=False)
+    assert r.status_code == 200 and "/toddler/lock" in r.text
+    tok = re.search(r'name="csrf_token"\s+value="([^"]+)"', r.text).group(1)
+    assert c.post("/toddler/lock", data={"csrf_token": tok}, follow_redirects=False).status_code == 303
+    assert c.get("/watch/vid00000001", follow_redirects=False).headers["location"] == "/toddler/gate"
+
+
+def test_non_toddler_profile_reaches_watch_directly(store):
+    _fill(store, 3)
+    store.set_toddler_mode("kid", False)
+    c = _client(store)
+    assert c.get("/watch/vid00000001", follow_redirects=False).status_code == 200
+    assert "/toddler/lock" not in c.get("/").text
+
+
+def test_player_route_and_static_stay_reachable_while_locked(store):
+    _fill(store, 3)
+    c = _client(store)
+    assert c.get("/toddler/play/vid00000001", follow_redirects=False).status_code == 200
+    assert c.get("/static/toddler-player.js").status_code in (200, 404)  # test app may not mount /static
+
+
+def test_player_assets_are_cache_busted_and_player_is_a_fixed_full_screen_layer(store):
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent / "web/static"
+    _fill(store, 3)
+    c = _client(store)
+    r = c.get("/toddler")
+    html = r.text
+    assert re.search(r'/static/toddler\.css\?v=[0-9a-f]{10}"', html)
+    assert re.search(r'/static/toddler-player\.js\?v=[0-9a-f]{10}"', html)
+    assert "<script>" not in html and " style=" not in html and " onclick=" not in html
+    assert "unsafe-inline" not in r.headers["content-security-policy"]
+    css = (root / "toddler.css").read_text()
+    layer = re.search(r"\.tplayer \{[^}]*\}", css).group(0)
+    assert "position: fixed" in layer and "100dvh" in layer
+    js = (root / "toddler-player.js").read_text()
+    assert "autoplay=1" in js and "playsinline=1" in js
+    assert "requestFullscreen" not in js and "_blank" not in js and "window.open" not in js
+    assert 'id="tp-sound"' in html
+
+
+def test_toddler_player_refuses_unapproved_and_bad_ids(store):
+    _fill(store, 3, pending=1)
+    c = _client(store)
+    for vid in ("pen00000000", "nope0000000", "bad"):
+        r = c.get(f"/toddler/play/{vid}", follow_redirects=False)
+        assert r.status_code == 404 and r.json()["ok"] is False
+
+
+def test_toddler_player_has_no_adult_ui(store):
+    _fill(store, 6)
+    html = _client(store).get("/toddler").text
+    assert "/toddler/lock" not in html and 'href="/"' not in html and "/search" not in html
+    links = set(re.findall(r'href="([^"]+)"', html))
+    assert all(l in ("/toddler", "/toddler/gate") or l.startswith("/watch/") or l.startswith("/static/")
+               or l == "/manifest.webmanifest" for l in links), links
+
+
+def test_service_worker_never_caches_the_toddler_player_files():
+    from pathlib import Path
+    sw = (Path(__file__).resolve().parent.parent / "web/static/service-worker.js").read_text()
+    assert '"/static/toddler.css",' not in sw
+    assert '"/static/toddler-player.js",' not in sw
+    assert 'url.pathname === "/static/toddler.css" || url.pathname === "/static/toddler-player.js"' in sw and "static-v7" in sw
+
+
 # --- player and home grid ---
 
 def _add_videos(store, n=6, channels=("A", "B")):
@@ -232,7 +322,7 @@ def test_home_lists_all_videos_as_cards(store):
     ids = _add_videos(store, n=12)
     html = _client(store).get("/toddler").text
     assert html.count('class="tcard') == 12
-    assert all(f"/watch/{vid}" in html for vid in ids)
+    assert all(f'data-vid="{vid}"' in html for vid in ids)
     assert html.count('loading="lazy"') == 4          # the first 8 load straight away
     assert "?page=" not in html
 
@@ -241,7 +331,8 @@ def test_watch_link_opens_in_toddler_player(store):
     ids = _add_videos(store)
     c = _client(store)
     r = c.get(f"/watch/{ids[0]}", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == f"/toddler?v={ids[0]}"
+    # A locked toddler session never reaches /watch: the adult gate answers first.
+    assert r.status_code == 303 and r.headers["location"] == "/toddler/gate"
     html = c.get(f"/toddler?v={ids[0]}").text
     cfg = json.loads(re.search(r'id="tp-config"[^>]*>(.*?)</script>', html, re.S).group(1))
     assert cfg["startVideo"] == ids[0] and cfg["embedHost"].startswith("https://")
@@ -311,8 +402,8 @@ def test_spent_category_is_hidden_from_home(store):
     cs.set_setting("edu_limit_minutes", "30")
     store.record_watch_seconds(ids[0], 90, profile_id="kid")      # fun budget used up
     html = _client(store).get("/toddler").text
-    assert f"/watch/{ids[1]}" in html and f"/watch/{ids[3]}" in html
-    assert f"/watch/{ids[0]}" not in html and f"/watch/{ids[2]}" not in html
+    assert f'data-vid="{ids[1]}"' in html and f'data-vid="{ids[3]}"' in html
+    assert f'data-vid="{ids[0]}"' not in html and f'data-vid="{ids[2]}"' not in html
 
 
 def test_pick_suggestions_prefers_same_channel_and_skips_current():

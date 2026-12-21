@@ -3,17 +3,17 @@
 <html lang="{{ html_lang() }}">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="application-name" content="{{ app_name() }}">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="{{ app_name() }}">
+    <meta name="apple-mobile-web-app-title" content="KidSafe">
     <meta name="format-detection" content="telephone=no">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#0f0f23">
     <title>{% block title %}{{ app_name() }}{% endblock %}</title>
     <link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
-    <link rel="apple-touch-icon" href="/static/favicon.png">
+    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="stylesheet" href="/static/style.css">
     <script src="/static/csp-compat.js"></script>
@@ -40,6 +40,12 @@
         <form action="/search" method="GET" class="header-search">
             <input type="text" name="q" placeholder="{{ t('Search or paste a link...') }}" class="header-search-input" {% block search_attrs %}{% endblock %}>
             <button type="submit" class="btn-primary header-search-btn">{{ t("Search") }}</button>
+        </form>
+        {% endif %}
+        {% if toddler_adult %}
+        <form action="/toddler/lock" method="POST" class="toddler-back-form">
+            <input type="hidden" name="csrf_token" value="{{ toddler_csrf }}">
+            <button type="submit" class="btn-primary toddler-back-btn">{{ t("Back to toddler mode") }}</button>
         </form>
         {% endif %}
         {% if child_name and not toddler_locked %}

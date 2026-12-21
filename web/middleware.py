@@ -12,8 +12,9 @@ from web.gate import is_toddler_locked
 
 logger = logging.getLogger(__name__)
 
-# A locked toddler session may only reach these (everything else goes to /toddler).
-_TODDLER_ALLOWED = ("/toddler", "/static", "/watch/", "/api/watch-heartbeat", "/api/status/",
+# A locked toddler session may only reach these. Everything else (the normal /watch page included)
+# goes to the parent gate. /toddler/ covers the toddler player and its endpoints.
+_TODDLER_ALLOWED = ("/toddler/", "/static/", "/api/watch-heartbeat", "/api/status/",
                     "/api/yt-iframe-api.js", "/api/yt-widget-api.js")
 
 # API paths safe to access without PIN auth
@@ -63,9 +64,9 @@ class PinAuthMiddleware(BaseHTTPMiddleware):
         self.pin = pin  # legacy single-PIN (used for backwards compat check)
 
     def _toddler_block(self, request: Request) -> Response | None:
-        """Redirect a locked toddler session away from every page outside the toddler view."""
+        """Send a locked toddler session to the parent gate for every page outside the toddler view."""
         path = request.url.path
-        if path in _ROOT_AUTH_EXEMPT or path.startswith(_TODDLER_ALLOWED):
+        if path in _ROOT_AUTH_EXEMPT or path == "/toddler" or path.startswith(_TODDLER_ALLOWED):
             return None
         vs = getattr(request.app.state, "video_store", None)
         child = request.session.get("child_id")
@@ -75,7 +76,9 @@ class PinAuthMiddleware(BaseHTTPMiddleware):
             return None
         if path.startswith("/api/"):
             return JSONResponse({"error": "locked"}, status_code=403)
-        return RedirectResponse(url="/toddler", status_code=303)
+        if path == "/":     # the app icon / start URL lands on the toddler home, not on the gate
+            return RedirectResponse(url="/toddler", status_code=303)
+        return RedirectResponse(url="/toddler/gate", status_code=303)
 
     async def dispatch(self, request: Request, call_next) -> Response:
         blocked = self._toddler_block(request)

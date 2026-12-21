@@ -43,6 +43,8 @@ def sast():
     for r in (b or {}).get("results", []):
         bump(c, r["issue_severity"])
     g = load(R / "sast/gitleaks.json")
+    if g is None:                      # missing or unreadable report = the scan did not run: never "clean"
+        bump(c, "HIGH")
     for _ in g or []:
         bump(c, "HIGH")
     t = load(R / "sca/trivy-fs.json")

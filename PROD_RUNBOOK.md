@@ -211,7 +211,7 @@ KidSafe has its own number, `+44KIDSAFE_NUMBER`. It must be able to receive an S
 ### Deploy state
 - `kidsafe-signal` was deployed to prod on 2026-12-19: `prod/backup.sh`, then `prod/update.sh` from a checkout of `kidsafe-signal`. Gates: SCA 0, SAST 0 critical/high. Both containers are healthy with 0 restarts.
 - signal-cli runs with no account until registration. The app logs "Signal not configured" and works exactly as before.
-- The checkout `/home/dc/KidSafe` is now on branch `kidsafe-signal`, and prod builds from it. The nightly upstream sync still updates `kidsafe-toddler`. Merge that into `kidsafe-signal` when you want upstream changes in prod.
+- The checkout `/home/dc/KidSafe` is on branch `kidsafe-signal`, and prod builds from it. The nightly upstream sync now follows the checkout branch (override: `BRANCH=...`). See `prod/UPDATE_2026-12-21.md`.
 - **Rollback:**
   - `prod/rollback.sh` switches the app to `kidsafe-prod:rollback`, the image from before the last `update.sh`.
   - `prod/rollback.sh kidsafe-prod:before-rollback` undoes it.

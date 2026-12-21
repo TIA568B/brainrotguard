@@ -74,6 +74,21 @@ def _jinja_csp_nonce(ctx):
 templates.env.globals["csp_nonce"] = _jinja_csp_nonce
 templates.env.globals["format_duration"] = format_duration
 templates.env.globals["app_version"] = __version__
+
+
+def _asset_v(*names: str) -> str:
+    """Short content hash of static files: the cache-busting ?v= value, so a changed file is never served stale."""
+    import hashlib
+    h = hashlib.sha256()
+    for n in names:
+        try:
+            h.update((static_dir / n).read_bytes())
+        except OSError:
+            pass
+    return h.hexdigest()[:10]
+
+
+templates.env.globals["toddler_v"] = _asset_v("toddler.css", "toddler-player.js")
 templates.env.globals["t"] = _jinja_t
 templates.env.globals["cat_label"] = _jinja_cat_label
 templates.env.globals["day_label"] = _jinja_day_label

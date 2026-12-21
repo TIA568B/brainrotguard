@@ -101,6 +101,89 @@ Signal replaces Telegram for approvals and admin commands.
   - Rollback tested both ways.
 - Not done: registration, group creation and a real message round trip. These wait for the captcha, the SMS code and the two admin numbers.
 
+## Toddler home: six pages, random order (branch `kidsafe-signal`)
+
+Request: "six pages of content on the main screen, think YouTube Kids, no infinite scroll, randomise the content upon each load."
+
+Assumed reading (change it if wrong):
+- `/toddler` shows the profile's approved videos as big tiles in at most 6 pages of 8 (`MAX_PAGES`, `PAGE_SIZE` in `web/routers/toddler.py`). That is 48 tiles at most.
+- One page fills one tablet screen with no scrolling: 4 columns x 2 rows landscape, 2 x 4 portrait.
+- The child moves with two big arrows, six big dots, a horizontal swipe, or the left/right keys. No infinite scroll, no "load more", no scroll-snap feed.
+- The order is shuffled by the server on each load of `/toddler`. All 6 pages come in that one response, so they keep one order. A reload shuffles again.
+- Fewer videos means fewer pages. With one page, arrows and dots are hidden. With none, the friendly empty state shows.
+- Tiles keep no visible titles. The title stays as the `aria-label` for screen readers (as before).
+
+How it works:
+- `shuffled_pages(videos, seed)`: `random.Random(seed).shuffle`, cap, split. `_new_seed()` makes the seed; tests replace it.
+- Without JavaScript: page 1 shows, and the arrows and dots are plain links `/toddler?page=N&seed=S`. The seed in the link keeps the same order. A bad seed or page is clamped or replaced. The seed only sets display order and gives no access.
+- With JavaScript (`web/static/toddler.js`, a static file, no inline script): the arrows, dots, swipe and keys switch pages in place. The CSP is unchanged (`script-src 'self' 'nonce-...'`).
+- Touch targets are at least 64px (arrows, gear, dots). Arrows and dots have `aria-label`s, the current dot has `aria-current`.
+- Only `build_catalog` output is used (the profile's approved content, as before). The gate, its levels and the settings page are unchanged.
+- Files: `web/routers/toddler.py`, `web/templates/toddler_home.html`, `web/static/toddler.css`, `web/static/toddler.js`, `tests/test_toddler.py`.
+
+## Toddler player, end screen, gate on every adult route (added to the same item)
+
+Player (`web/static/toddler.js`, `web/templates/_toddler_player.html`, `toddler_play.html`, `web/routers/toddler.py`):
+- A tile tap opens a full-viewport layer inside the toddler home (not `/watch`). The iframe is created inside the tap handler, so the browser counts autoplay as user-started. The layer is `position: fixed; inset: 0`. The Fullscreen API (`requestFullscreen`, `webkit` prefix) is tried on top. If the device refuses, the fixed layer still fills the screen.
+- Tile links are `/toddler/play/ID`. That route renders the same player as a page (deep link, reload, no-JS). Without JS the player cannot start, as YouTube needs script.
+- The embed uses the same host as the normal watch page (`embed_host`, default youtube-nocookie) and the same iframe API proxy `/api/yt-iframe-api.js`. Parameters: `autoplay=1&controls=0&disablekb=1&fs=0&rel=0&iv_load_policy=3&modestbranding=1&playsinline=1&enablejsapi=1`. The iframe is sandboxed without `allow-popups` or `allow-top-navigation`, and a transparent shield covers it, so a tap cannot reach YouTube's title, logo or links.
+- One huge Home button (top left, at least 64px). If autoplay is refused (or the video is paused), one giant play button shows. A tap on it starts the video and tries fullscreen.
+- At the end the player is removed (no YouTube end card can show) and the end screen shows 6 tiles plus a Home button. Tapping a tile plays it the same way.
+- `POST /toddler/api/play/ID` (CSRF header): checks that the video is in this profile's approved list, the time budget and allowed hours (same rules as `/watch`), counts the view, and sets the session "watching" id so the existing heartbeat works. The player sends the heartbeat every 10 s. A 403 or `remaining == 0` returns to the home, which then shows the sleep icon.
+- `GET /toddler/api/next/ID`: up to 6 random approved videos, never `ID`, from the same approved list as the home (`_rng` is injectable for tests). Fewer than 6 others gives fewer tiles.
+
+Gate (`web/middleware.py`, `web/helpers.py`, `web/templates/base.html`):
+- For a toddler profile with the gate closed, every route outside `/toddler`, `/toddler/*`, `/static/*`, the heartbeat, the status poll and the two YouTube script proxies now redirects to `/toddler/gate` (APIs get 403). The old `/watch/` exception is gone. `/` goes to the toddler home, so the app icon does not land on the gate.
+- The gate steps, levels, rate limits and server-side answers are unchanged. After the gate, adult mode lasts 10 minutes as before. In adult mode the header of every normal page shows "Back to toddler mode" (POST `/toddler/lock`, CSRF). The gear on the toddler home starts the gate.
+- Non-toddler profiles are not affected.
+
+CSP changes: none. `script-src 'self' 'nonce-...'` already covers `/static/toddler.js` and `/api/yt-iframe-api.js`; `frame-src` already lists youtube-nocookie. No inline script, `style=` or `on...=` was added (a test checks it).
+
+Verification:
+- Tests in Docker, no network: 399 pass (was 374).
+- Staging copy, 60 synthetic approved + 5 pending videos: `/watch`, `/pending`, `/search`, `/history` redirect to `/toddler/gate`; `/` goes to `/toddler`; an unapproved id cannot be played; `/static/toddler.js` is served with the strict CSP. Headless Chromium driven over DevTools at 1280x800 and 800x1280 with a fake YT player object: a tile tap opens the layer, the URL stays `/toddler`, the iframe URL and sandbox are as above, the end screen shows 6 distinct tiles without the current video, Back closes the layer, nothing scrolls, no CSP violation was logged.
+- NOT verified (no device, and no YouTube round trip from the test browser): real autoplay on iPad Safari and Android Chrome, real Fullscreen API behaviour, that YouTube really shows no end card or links, real thumbnails, swipe on a touch screen, the real `ENDED` event.
+- Manual steps on the tablet (toddler profile):
+  1. Open the toddler home and tap a tile. The video should start by itself, fill the screen, and show only a Home button.
+  2. If it does not start, a big yellow play button should appear. Tap it. Check it then plays.
+  3. Tap the video area and the corners. Nothing should open, and no YouTube title or logo should be tappable.
+  4. Let a short video end. Six other tiles and a Home button should show, never the one just played. Tap one. Reload the home and check the order changes.
+  5. Type `/watch/<an approved id>` in the address bar. You should land on the maths question.
+  6. Pass the gate (maths, then word). Check the normal pages work for 10 minutes, the header shows "Back to toddler mode", and it returns to the toddler home.
+  7. Rotate the tablet at each step.
+
+Verification:
+- Tests in Docker, no network: 382 pass (was 374; 8 new in `tests/test_toddler.py`: 6-page cap, 8 per page, random order per load, fixed seed, injectable seed, short content hides pages and dots, no "load more", only approved content, labels, CSP strict).
+- Staging copy (`security/refresh_staging.sh`, `127.0.0.1:18080`) with 60 synthetic approved and 5 pending videos: `/toddler` gives 6 pages x 8 tiles, no pending ids, two loads give different orders, CSP header present. Screenshots with headless Chromium at 1280x800 and 800x1280: one page fills the screen, no scroll.
+- Not checked: a real tablet, real thumbnails (synthetic tiles have none), swipe on a touch screen, a JS-off browser (checked by the markup only).
+
+## Toddler player fix: full screen, autoplay, no page arrows (branch `kidsafe-signal`)
+
+Cause of "opens at the bottom": the service worker pre-cached `/static/toddler.css` and served it stale-while-revalidate, so a tablet kept an old CSS without the `.tplayer` rules. The player layer was then a plain block after the tiles.
+
+- Service worker (`web/static/service-worker.js`): `toddler.css` removed from the pre-cache, `toddler.css` and `toddler.js` are never served from cache, cache names bumped to `v5` (old caches are deleted on activate).
+- Cache busting: `/static/toddler.css?v=HASH` and `/static/toddler.js?v=HASH` (`toddler_v` template global in `web/shared.py`, sha256 of both files).
+- Layer: `position: fixed`, all four edges 0, `100vh` then `100dvh` then `100svh`, `z-index: 2147483647`, `touch-action: none`. While open, `html` and `body` get `overflow: hidden` and everything else on the page is `visibility: hidden`.
+- Autoplay: the iframe is built inside the tap with `autoplay=1&mute=1&playsinline=1`. On ready: `playVideo()`, then `unMute()`. If still muted after 0.9 s, one giant speaker button shows and unmutes on tap. The YouTube API script is now fetched when `/toddler` loads. `requestFullscreen` is gone: the fixed layer is the full screen.
+- Home: the back and forward arrow buttons are removed (markup, CSS, JS, tests). Swipe, arrow keys and the six dots stay. Dots are 88px tap targets. The gear is pushed right.
+- CSP: no change. No inline script or style. `mute=1` is an iframe URL parameter only.
+- Tests: 401 pass in Docker (`--network none`). New: no arrows, cache-busted URLs, fixed layer CSS, service worker excludes toddler files.
+- Staging, headless Chromium, iPad UA, touch, 1024x768 and 768x1024, YouTube stubbed: tap a tile gives layer at (0,0) full viewport, `position: fixed`, scrollY 0, body overflow hidden, the layer is the top element at centre and all four corners, page content `visibility: hidden`, iframe `autoplay=1&mute=1&playsinline=1` with sandbox kept, 0 arrow buttons, 6 dots of 88x88, no CSP violation. Shots in `/home/dc/.kiro/crew/scratch/869091bd/shots/`.
+- NOT verified (needs the real tablet): real autoplay and unmute on iPad Safari and Android Chrome, the real YouTube embed, whether the old service worker updates on the tablet (one reload is needed).
+
+## Home-screen app: installable PWA (branch `kidsafe-signal`)
+
+Request: KidSafe as a tablet app (iPad Safari "Add to Home Screen", Android Chrome "Install app") that opens on the toddler view.
+
+- Manifest (`web/static/manifest.webmanifest`, served at `/manifest.webmanifest` as `application/manifest+json`, no login needed): name and short_name `KidSafe`, `start_url` `/toddler?source=pwa` (the marker tells an app launch from a browser visit), scope `/`, `display: standalone`, `display_override: [fullscreen, standalone]`, `orientation: any`, theme and background `#000000` (the toddler view), icons 192, 512 and a maskable 512. A toddler profile lands on the toddler home; any other profile is sent to `/` by the existing redirect.
+- Icons: a smiling yellow face on black, drawn by `prod/make_pwa_icons.py` (Pillow, no outside assets): `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (face inside the safe zone), `apple-touch-icon.png` (180, opaque), `offline.png`.
+- iOS: `toddler_base.html` and `base.html` carry `apple-mobile-web-app-capable`, status bar `black-translucent`, title `KidSafe`, `apple-touch-icon` 180 and `viewport-fit=cover`. `toddler.css` pads the body, the player's Home button and the end screen with `env(safe-area-inset-*)`.
+- Service worker: same scope `/` and same rules (toddler.css/js never cached, navigations network-first, only `/static/*` and the manifest cached, no API, gate or video data). New: cache names `v6`; a failed or timed-out navigation shows `/static/offline.html` (a cloud with a cross and one big reload button, no text, no links; it reloads itself when the network returns) instead of the English text page, which stays as the last resort. The toddler pages now register the worker too (`/static/pwa.js`, a file, so no inline script); before, only the adult pages did.
+- Standalone safety: no `target=_blank`, `window.open` or external link on any toddler page (a test checks this). Gate, player and settings have a Home link to `/toddler`; the settings page got a Home tile (it had only Lock). The adult gate is unchanged.
+- CSP changes: none. `manifest-src 'self'` and `worker-src 'self'` were already present.
+- Tests: `tests/test_pwa.py` (9), and the service worker test now expects `v6`.
+- A tablet with the old worker needs one reload.
+
 # Toddler player and home grid
 
 - `/toddler` home: every playable video (up to 120) in one scrolling grid of 16:9 cards with rounded corners and a colored ring. The page arrows are gone. Cards show a red bar for how much has been watched. Thumbnails after the first 8 load lazily. Columns: 3 in landscape (4 at 1500px and wider), 2 in portrait, 1 on a narrow phone. The gear sits at the top right.
@@ -117,3 +200,21 @@ Signal replaces Telegram for approvals and admin commands.
 - A parent who has passed the gate still gets the regular watch page.
 - Tests: 9 new in `tests/test_toddler.py` (home cards and lazy loading, `/watch` link opens the toddler player, the play endpoint: suggestions and heartbeat, refusals, out of time, time left; parent gets the regular player, a spent category is hidden, suggestion picking).
 - Checked in a desktop browser at tablet sizes, landscape and portrait, with a stand-in for the YouTube player: one player is created and reused for suggestions and later cards, tap to pause, suggestions, scrubbing, replay, the sound button when muted, home button and back gesture, heartbeats accepted for each video, `/watch` links, and time running out. Not checked: real YouTube playback, whether real browsers allow sound, or a real iPad or Android tablet.
+
+
+# Merge of origin/main 4fcd7ee into `kidsafe-signal` (decisions)
+
+The user's commit 4fcd7ee (own toddler player, card grid home) was written without our seven local commits. Rules used:
+- **Theirs** for the toddler home layout and player UX: scrolling 16:9 card grid with progress bars (our six pages, random order, dots, swipe and our in-view overlay player are gone), their player with tap to pause, scrub bar, big play/replay, home button and 4 suggestions.
+- **Ours** for security and platform: adult gate on every normal route for toddler profiles, strict CSP, service worker rules, PWA, safe-area, gitleaks gate, Signal, upstream sync.
+- The player is served at `/toddler/play/<id>`, not `/watch/<id>`. A locked session still gets the parent gate on `/watch` (ours). Cards and suggestions link to `/toddler/play/`. The route plays only this profile's approved videos, inside hours and budgets (`_playable`), and shows no adult UI. `web/routers/watch.py` is unchanged from ours (their toddler branch there is not needed).
+- Their inline `<script nonce>` moved to `web/static/toddler_watch.js` (settings via `data-*` on `#tplayer`). No inline script or style, no `unsafe-inline`. `toddler_v` hash covers it (`?v=`). The service worker never caches `toddler.css` or `toddler_watch.js`.
+- Autoplay (from f9dafe3) added to their player: iframe `autoplay=1&mute=1&playsinline=1`, a big speaker button to unmute, fixed full-viewport layer (`100dvh`, top z-index), safe-area padding. Change: the player is started by page load after the tap, no longer inside the tap on an overlay.
+- Removed with our design: `toddler.js`, `_toddler_player.html`, `toddler_play.html`, `/toddler/api/play`, `/toddler/api/next`. Tests dropped for these: six pages cap, seeded random order, dots, overlay register/CSRF, six-video end screen. Tests kept: gate on all routes, cache busting and fixed layer (rewritten for the new player), service worker, PWA. New: player has no adult UI, refuses unapproved ids.
+
+# Merge of origin/main 62761ae into `kidsafe-signal` (decisions)
+
+The user's commit 62761ae (one player for the whole visit) replaces the `/toddler/play/<id>` page player. Rules used:
+- **Theirs** for the toddler UI and player: the player lives in `toddler_home.html` and `web/static/toddler-player.js`, cards open it in place, `/toddler/play/<id>` is a JSON endpoint. Dropped (replaced by theirs): our `toddler_watch.js`, `toddler_watch.html` and our unmute speaker button (their `.tp-sound` button does it), our `.tp-speaker` CSS.
+- **Ours** for security and platform: adult gate on every normal route (so `/watch/<id>` for a locked toddler goes to the gate, not to their `/toddler?v=` redirect); the play endpoint plays only this profile's approved videos (`_playable`, no YouTube lookup, no auto-approve), inside hours and budgets (`time_left_for`); no inline script or style; service worker does not cache `toddler.css` or `toddler-player.js` (cache bumped to v7, their precache of both removed); `?v=` hash on `toddler-player.js`; safe-area padding, `100dvh`, focus outlines.
+- Their player starts muted-or-not inside the tap, has `playsinline=1`, sandboxed iframe and a sound button when muted: no fallback from us was needed.
