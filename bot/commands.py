@@ -220,7 +220,7 @@ class CommandsMixin:
             return
         from version import __version__
         help_link = self.tr("[Full command reference]({url})\n",
-                            url="https://github.com/GHJJ123/brainrotguard/blob/main/docs/telegram-commands.md")
+                            url="https://github.com/TIA568B/brainrotguard/blob/main/docs/telegram-commands.md")
         await update.effective_message.reply_text(_md(
             self.tr(
                 "**{app_name} v{version}**\n\n"
@@ -263,8 +263,7 @@ class CommandsMixin:
                 app_name=self.tr("App Name"),
                 version=__version__,
             )
-            + f"{help_link}"
-            + self.tr("[Buy me a coffee]({url})", url="https://ko-fi.com/coffee4jj")
+            + help_link
         ), parse_mode=MD2, disable_web_page_preview=True)
 
     async def _cmd_shorts(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
