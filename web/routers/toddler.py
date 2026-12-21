@@ -12,6 +12,7 @@ from web.deps import get_child_store
 from web.helpers import (VIDEO_ID_RE, base_ctx, get_category_time_info, get_csrf_token, get_schedule_info,
                          get_time_limit_info, resolve_video_category, validate_csrf)
 from web.shared import limiter, templates
+from data import playback_stop
 from youtube.extractor import AVATAR_ALLOWED_HOSTS
 
 router = APIRouter()
@@ -26,6 +27,8 @@ def playable_videos(state, cs, channel: str = "") -> tuple[list[dict], bool]:
     lands on a time's-up page. With channel, only that channel's videos.
     """
     wl = state.wl_config
+    if playback_stop.stopped(state.video_store):     # a parent's /timer went off, or /kill
+        return [], True
     time_info = get_time_limit_info(store=cs, wl_cfg=wl)
     schedule = get_schedule_info(store=cs, wl_cfg=wl)
     if (time_info and time_info["exceeded"]) or (schedule and not schedule["allowed"]):
@@ -94,7 +97,17 @@ def _locked(request: Request) -> bool:
 
 
 def time_left_for(state, cs, video: dict) -> tuple[bool, int]:
-    """(may play now, seconds left in the budget that applies to this video, or -1 for no limit)."""
+    """(may play now, seconds left in the budget that applies to this video, or -1 for no limit).
+
+    A running /timer counts as a budget: the smaller of the two is returned.
+    """
+    if playback_stop.stopped(state.video_store):
+        return False, 0
+    allowed, left = _budget_left(state, cs, video)
+    return allowed, playback_stop.tighter(left, playback_stop.seconds_to_stop(state.video_store)) if allowed else 0
+
+
+def _budget_left(state, cs, video: dict) -> tuple[bool, int]:
     wl = state.wl_config
     schedule = get_schedule_info(store=cs, wl_cfg=wl)
     if schedule and not schedule["allowed"]:

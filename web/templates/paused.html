@@ -1,0 +1,10 @@
+{% extends "toddler_base.html" %}
+{# Shown on every page while a parent's /kill is on. Reloads itself, so it opens again on time. #}
+{% block head %}<meta http-equiv="refresh" content="{{ refresh_in }}">{% endblock %}
+{% block body_class %}toddler tpaused{% endblock %}
+{% block content %}
+<main class="tpaused-box">
+    <div class="tsleep" role="img" aria-label="{{ t('Sleep') }}">&#x1F634;</div>
+    <p class="tpaused-text">{{ t("Videos are off. Back at {time}.", time=back_at) }}</p>
+</main>
+{% endblock %}

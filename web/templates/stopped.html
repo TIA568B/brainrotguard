@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Not Available") }}{% endblock %}
+
+{% block content %}
+<div class="outsidehours-container">
+    <div class="outsidehours-icon">&#x1F319;</div>
+    <h2>{{ t("Time's up for today") }}</h2>
+    <p class="outsidehours-text">{{ t("A parent has stopped videos for now.") }}</p>
+    <a href="/" class="back-link back-link-home back-link-previous">{{ t("Back") }}</a>
+</div>
+{% endblock %}

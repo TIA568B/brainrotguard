@@ -52,6 +52,8 @@
 <div class="time-critical" id="time-critical" data-style="display:none;">
     {{ t("Less than 1 minute remaining!") }}
 </div>
+{% endif %}
+{# Outside the time_info check: a parent's /timer or /kill can stop a video with no daily limit too. #}
 <div class="time-overlay" id="time-overlay" data-style="display:none;">
     <div class="time-overlay-content">
         <div class="timesup-icon">&#x23F0;</div>
@@ -59,7 +61,6 @@
         <p>{{ t("Redirecting to home...") }}</p>
     </div>
 </div>
-{% endif %}
 
 <script nonce="{{ csp_nonce() }}">
 var tag = document.createElement('script');
@@ -75,6 +76,9 @@ var heartbeatInterval = null;
 // The server heartbeat response is the authority and corrects this value every 15s.
 var remainingSeconds = {{ time_info.remaining_sec if time_info else -1 }};
 var hasTimeLimit = {{ 'true' if time_info else 'false' }};
+// Seconds until a parent's /timer stops playback, -1 for none. With no daily limit the
+// heartbeat's "remaining" is that timer, so it is tracked here instead of the budget.
+var stopIn = {{ stop_in | default(-1) }};
 var videoId = {{ video.video_id | tojson }};
 var countdownInterval = null;
 var videoFinishedText = {{ t("Video finished") | tojson }};
@@ -295,7 +299,7 @@ function onPlayerStateChange(event) {
         if (!heartbeatInterval) {
             heartbeatInterval = setInterval(sendHeartbeat, 10000);
         }
-        if (hasTimeLimit && !countdownInterval) {
+        if (!countdownInterval) {
             countdownInterval = setInterval(tickCountdown, 1000);
         }
         if (!endCheckInterval) {
@@ -420,9 +424,11 @@ function showEndOverlay() {
 }
 
 function tickCountdown() {
-    if (!isPlaying || !hasTimeLimit) return;
+    if (!isPlaying) return;
+    playSeconds++;          // also with no limit, so the heartbeat runs and a parent's stop reaches this page
+    if (stopIn > 0 && --stopIn <= 0) { timesUp(); return; }
+    if (!hasTimeLimit) return;
     remainingSeconds--;
-    playSeconds++;
     updateTimeDisplay();
 
     if (remainingSeconds <= 0) {
@@ -536,6 +542,10 @@ function doHeartbeat(secs, positionSeconds) {
         return r.json();
     }).then(function(data) {
         if (!data) return;
+        if (!hasTimeLimit && typeof data.remaining === 'number' && data.remaining >= 0) {
+            stopIn = Math.max(data.remaining, 1);
+            if (data.remaining <= 0) timesUp();
+        }
         if (hasTimeLimit && typeof data.remaining === 'number' && data.remaining >= 0) {
             remainingSeconds = data.remaining;
             updateTimeDisplay();

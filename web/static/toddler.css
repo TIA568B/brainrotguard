@@ -174,3 +174,8 @@ body.toddler { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right,
 .tp-sound { top: calc(var(--gap) + env(safe-area-inset-top, 0px)); right: calc(var(--gap) + env(safe-area-inset-right, 0px)); }
 .tp-bottom { padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px)); }
 .tbtn:focus-visible, .tcard:focus-visible { outline: 1vmin solid #b48af2; outline-offset: 0.5vmin; }
+
+/* The /kill screen: one big sleeping face and when videos come back */
+.tpaused-box { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.tpaused-box .tsleep { padding: 0; }
+.tpaused-text { color: #fff; font-size: 5vmin; font-weight: 700; text-align: center; margin: 2vmin 4vmin; }

@@ -248,6 +248,8 @@ class CommandsMixin:
                 "`/time edu|fun <min|off>` - Category limits\n"
                 "`/time start|stop [time|off]` - Schedule\n"
                 "`/time add <min>` - Bonus for today\n"
+                "`/timer <5m|1h|off>` - Stop videos after a while\n"
+                "`/kill [30m|off]` - Close the app now (default 30 min)\n"
                 "`/time <day> [start|stop|edu|fun|limit|off]`\n"
                 "`/time <day> copy <days|weekdays|weekend|all>`\n"
                 "`/shorts [on|off]` - Toggle Shorts row\n"

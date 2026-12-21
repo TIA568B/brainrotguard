@@ -131,6 +131,7 @@ A view for children too young to read, turned on per profile with `/child toddle
 - Telegram support is removed. Approvals and every admin command go through Signal, using a signal-cli daemon that runs next to the app.
 - Messages come from **ApprovalBot**. Each request is a card with the video thumbnail, a bold title, the channel and length, and a Signal poll: Approve as Educational, Approve as Fun, Deny, allow or block the whole channel. If a poll can't be sent, or polls are turned off with `BRG_SIGNAL_POLLS=0`, you get short reply codes to type instead.
 - After you choose, the same message is edited to show the result, so the chat doesn't fill up with follow-ups. An approved video lists commands to undo or change it later: `/revoke_<id>`, `/edu_<id>`, `/fun_<id>`.
+- `/timer 5m` stops videos in 5 minutes and keeps them off for the rest of the day. `/kill` closes the app for 30 minutes (or `/kill 10m`): every page shows a sleeping face and anything playing stops within seconds. `/timer off` and `/kill off` undo them.
 - `/update` pulls and deploys the latest version from the chat. A small script on the host runs the update and sends the result back to the chat. See [PROD_RUNBOOK.md](PROD_RUNBOOK.md).
 - Only your own number (Note to Self) or the admin number you set can send commands. Groups and strangers are ignored, replayed messages are dropped and each sender is rate-limited.
 

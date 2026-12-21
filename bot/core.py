@@ -22,6 +22,7 @@ from bot.channels import ChannelMixin
 from bot.commands import CommandsMixin
 from bot.prod_update import UpdateMixin
 from bot.setup import SetupMixin
+from bot.stops import StopsMixin
 from bot.timelimits import TimeLimitMixin
 from data.child_store import ChildStore
 from i18n import (
@@ -38,7 +39,8 @@ from i18n import (
 logger = logging.getLogger(__name__)
 
 
-class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, CommandsMixin, ActivityMixin, UpdateMixin):
+class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, CommandsMixin, ActivityMixin, UpdateMixin,
+                       StopsMixin):
     """Parent video approval: commands, approval flow and notifications, independent of the chat service."""
 
     def __init__(self, admin_chat_id: str, video_store, config=None,
@@ -233,6 +235,7 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
         "watch": "_cmd_watch", "time": "_cmd_timelimit", "changelog": "_cmd_changelog",
         "shorts": "_cmd_shorts", "searchmode": "_cmd_searchmode", "autoload": "_cmd_autoload",
         "child": "_cmd_child", "setup": "_cmd_setup", "update": "_cmd_update",
+        "timer": "_cmd_timer", "kill": "_cmd_kill",
     }
 
     async def start(self) -> None:

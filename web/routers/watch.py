@@ -16,6 +16,7 @@ from web.helpers import (
 )
 from web.gate import is_toddler_locked
 from web.playback import ensure_approved_video
+from data import playback_stop
 from i18n import category_label
 
 router = APIRouter()
@@ -68,6 +69,9 @@ async def watch_video(request: Request, video_id: str):
     if not video:
         return RedirectResponse(url="/", status_code=303)
 
+    if playback_stop.stopped(vs):      # a parent's /timer went off (a /kill is caught by the middleware)
+        return templates.TemplateResponse(request, "stopped.html", base_ctx(request))
+
     video_cat = resolve_video_category(video, store=cs)
     locale = getattr(request.app.state, "locale", "en")
     cat_label = category_label(video_cat, locale)
@@ -119,6 +123,7 @@ async def watch_video(request: Request, video_id: str):
         "cat_label": cat_label,
         "is_short": bool(video.get("is_short")),
         "profile_id": cs.profile_id,
+        "stop_in": playback_stop.seconds_to_stop(vs),
     })
 
 
@@ -165,6 +170,8 @@ async def watch_heartbeat(request: Request, body: HeartbeatRequest):
     schedule_info = get_schedule_info(store=cs, wl_cfg=wl_cfg)
     if schedule_info and not schedule_info["allowed"]:
         return JSONResponse({"error": "outside_schedule"}, status_code=403)
+    if playback_stop.stopped(state.video_store):
+        return JSONResponse({"error": "stopped"}, status_code=403)
 
     # Clamp seconds to 0 if heartbeat arrives faster than expected interval
     now = time.monotonic()
@@ -205,4 +212,6 @@ async def watch_heartbeat(request: Request, body: HeartbeatRequest):
         if time_info and time_info["exceeded"] and time_limit_cb:
             await time_limit_cb(time_info["used_min"], time_info["limit_min"], "", profile_id)
 
+    # A running /timer stops playback even with no daily limit set.
+    remaining = playback_stop.tighter(remaining, playback_stop.seconds_to_stop(state.video_store))
     return JSONResponse({"remaining": remaining})

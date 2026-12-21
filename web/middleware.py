@@ -2,12 +2,14 @@
 
 import logging
 import secrets
+import time
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
+from data import playback_stop
 from web.gate import is_toddler_locked
 
 logger = logging.getLogger(__name__)
@@ -20,6 +22,14 @@ _TODDLER_ALLOWED = ("/toddler/", "/static/", "/api/watch-heartbeat", "/api/statu
 # API paths safe to access without PIN auth
 _API_AUTH_EXEMPT = ("/api/status/", "/api/yt-iframe-api.js", "/api/yt-widget-api.js")
 _ROOT_AUTH_EXEMPT = ("/manifest.webmanifest", "/service-worker.js")
+
+
+# The toddler view's JSON endpoints (GET), which its script reads for "sleep".
+_TODDLER_JSON = ("/toddler/play/", "/toddler/channels", "/toddler/channel", "/toddler/shuffle")
+
+
+def _is_toddler_json(path: str) -> bool:
+    return path.startswith(_TODDLER_JSON)
 
 
 def build_csp(nonce: str) -> str:
@@ -81,7 +91,32 @@ class PinAuthMiddleware(BaseHTTPMiddleware):
             return RedirectResponse(url="/toddler", status_code=303)
         return RedirectResponse(url="/toddler/gate", status_code=303)
 
+    def _pause_block(self, request: Request) -> Response | None:
+        """While a parent's /kill is on, every page shows a sleep screen and every API refuses."""
+        path = request.url.path
+        if path.startswith("/static/") or path in _ROOT_AUTH_EXEMPT:
+            return None
+        vs = getattr(request.app.state, "video_store", None)
+        until = playback_stop.paused_until(vs) if vs else 0
+        if not until:
+            return None
+        retry = str(max(1, int(until - time.time())))
+        if path.startswith("/api/") or (path.startswith("/toddler/") and request.method != "GET") \
+                or "application/json" in request.headers.get("accept", "") or _is_toddler_json(path):
+            # 403 stops both players (they treat it as time's up); "sleep" makes the toddler views show bedtime.
+            return JSONResponse({"error": "paused", "ok": False, "reason": "sleep", "sleep": True},
+                                status_code=403, headers={"Retry-After": retry})
+        from web.shared import templates
+        tz = getattr(getattr(request.app.state, "wl_config", None), "timezone", "") or ""
+        return templates.TemplateResponse(request, "paused.html", {
+            "back_at": playback_stop.clock(until, tz),
+            "refresh_in": min(int(retry), 60),
+        }, status_code=503, headers={"Retry-After": retry})
+
     async def dispatch(self, request: Request, call_next) -> Response:
+        paused = self._pause_block(request)
+        if paused:
+            return paused
         blocked = self._toddler_block(request)
         if blocked:
             return blocked

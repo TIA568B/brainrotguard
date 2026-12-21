@@ -98,6 +98,20 @@ You can either set separate limits per category (edu vs fun) or a single combine
 | `/watch <N>` | Watch activity for N days ago |
 | `/logs [days\|today]` | Activity report for a given period |
 
+## Stop Now
+
+These apply to every child at once.
+
+| Command | What It Does |
+|---------|-------------|
+| `/timer 5m` | Stop videos in 5 minutes. Also `90s`, `1h`, `1h30m` or a plain number of minutes, up to 24h. When it goes off, whatever is playing stops and videos stay off for the rest of the day, so the child can't just start another one. |
+| `/timer` | Show when the timer goes off |
+| `/timer off` | Cancel the timer, or turn videos back on after it went off |
+| `/kill` | Close the app for 30 minutes. Every page shows a sleeping face and the time it opens again, and anything playing stops within about 10 seconds. |
+| `/kill 10m` | Close it for another length of time (up to 24h) |
+| `/kill status` | Show whether the app is closed and until when |
+| `/kill off` | Open it again now |
+
 ## Day Overrides
 
 Override schedule or limits for specific days of the week (e.g. longer screen time on weekends). You can also set these up through `/time setup`.

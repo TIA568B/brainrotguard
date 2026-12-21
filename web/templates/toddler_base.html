@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="/static/toddler.css?v={{ toddler_v }}">
     <script src="/static/csp-compat.js"></script>
     <script src="/static/pwa.js"></script>
+    {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}toddler{% endblock %}">
 {% block content %}{% endblock %}

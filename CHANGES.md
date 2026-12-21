@@ -279,3 +279,12 @@ The user's commit 62761ae (one player for the whole visit) replaces the `/toddle
 - `/toddler/settings`: the brain tile became a labelled, non-button "Gate difficulty" panel showing the level and the `/child gate <name> 1-5` command that changes it.
 - README: new section "What Watch Adds to BrainRotGuard".
 - Tests: 2 new in `tests/test_toddler.py`. Checked in a browser at tablet size: the order changes, the button hides in the channels view, the settings panel reads correctly.
+
+## `/timer` and `/kill`
+
+- `/timer 5m` (also `90s`, `1h`, `1h30m`, a bare number of minutes; up to 24h): videos stop for every child when it goes off and stay off until the next local midnight, so another tap doesn't start a new one. `/timer` shows it, `/timer off` cancels it or lifts the stop.
+- `/kill [duration]` (default 30 min): the whole web front end closes for every child. Pages answer 503 with a sleeping face and "Videos are off. Back at HH:MM." and reload themselves; APIs and the toddler view's JSON answer 403 `sleep`, so a playing video stops at the next heartbeat (about 10 s). `/kill status`, `/kill off`. Static files, the manifest and the service worker stay reachable. The bot keeps running; the whole service is not stopped because ApprovalBot lives in the same process.
+- Both are global settings (`stop_timer_at`, `stop_timer_until`, `paused_until`, epoch seconds), so they survive a restart. Logic in `data/playback_stop.py`, commands in `bot/stops.py`, the pause in `PinAuthMiddleware`.
+- A running timer counts as a time budget: `/toddler/play` and the heartbeat return the smaller of the budget and the timer, so both players count down to it locally. Once it has gone off: toddler home shows bedtime, play/shuffle/channels answer sleep, `/watch` shows "Time's up for today", the heartbeat answers 403.
+- Regular watch page: the play-time counter now runs with no daily limit too, so heartbeats are sent and a stop reaches the page. Side effect: watch time on that page is now recorded with no limit set (before, nothing was sent). The "Time's Up" overlay is now always on the page.
+- Tests: `tests/test_playback_stop.py` (23). Checked in a browser with a stand-in YouTube player: a 12 s timer stopped the toddler video at 11 s and home showed bedtime; `/kill` stopped a playing toddler video in 7.5 s and showed the closed screen; on the regular watch page a timer set mid-video was picked up by the heartbeat and stopped it at 14.4 s of 15.
