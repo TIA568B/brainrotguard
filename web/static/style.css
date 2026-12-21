@@ -2515,4 +2515,20 @@ h3.section-title {
     vertical-align: middle;
     flex-shrink: 0;
 }
-.toddler-back-form { margin: 0 8px 0 auto; } .toddler-back-btn { white-space: nowrap; }
+/* Back to toddler mode: a big floating button on every grown-up page of a toddler profile. */
+.toddler-back-form { position: fixed; z-index: 900; margin: 0;
+    right: calc(20px + env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+.toddler-back-btn { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 28px 0 20px;
+    border: 4px solid #fff; border-radius: 999px; background: var(--lilac); color: var(--lilac-ink);
+    font: inherit; font-size: 1.35rem; font-weight: 800; white-space: nowrap; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.toddler-back-btn:hover { background: var(--lilac-400); }
+.toddler-back-btn:active { transform: scale(0.96); }
+.toddler-back-btn:focus-visible { outline: 4px solid var(--mint); outline-offset: 3px; }
+.toddler-back-btn svg { width: 40px; height: 40px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4;
+    stroke-linecap: round; stroke-linejoin: round; }
+body.has-toddler-back { padding-bottom: 120px; }     /* nothing at the end of a page hides under the button */
+@media (max-width: 520px) {
+    .toddler-back-btn { min-height: 64px; font-size: 1.15rem; padding: 0 22px 0 16px; }
+    .toddler-back-btn svg { width: 32px; height: 32px; }
+}

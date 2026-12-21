@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="/static/style.css">
     <script src="/static/csp-compat.js"></script>
 </head>
-<body>
+<body{% if toddler_adult %} class="has-toddler-back"{% endif %}>
     <header>
         <div class="logo">
             <a href="/" class="logo-link">
@@ -43,9 +43,13 @@
         </form>
         {% endif %}
         {% if toddler_adult %}
+        {# A big floating button on every grown-up page; it also locks the parent gate again. #}
         <form action="/toddler/lock" method="POST" class="toddler-back-form">
             <input type="hidden" name="csrf_token" value="{{ toddler_csrf }}">
-            <button type="submit" class="btn-primary toddler-back-btn">{{ t("Back to toddler mode") }}</button>
+            <button type="submit" class="toddler-back-btn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>
+                <span>{{ t("Back to toddler mode") }}</span>
+            </button>
         </form>
         {% endif %}
         {% if child_name and not toddler_locked %}

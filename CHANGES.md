@@ -299,3 +299,8 @@ The user's commit 62761ae (one player for the whole visit) replaces the `/toddle
 - After the puzzle was solved, the gate stayed open for 10 minutes unless the padlock tile was tapped. Leaving settings by the Home tile (or reopening the home-screen app) went back to the toddler grid with the gate still open, so for the rest of those 10 minutes the child's gear went straight into settings.
 - Now loading the toddler home (`/toddler`) always closes the gate. The parent's own pages (library, search, watch) still keep it open for 10 minutes.
 - Test: `test_going_home_locks_the_gate_again`.
+
+## Bigger "Back to toddler mode" button
+
+- On a toddler profile's grown-up pages (after the gate), "Back to toddler mode" is now a big floating lilac button with a house icon in the bottom-right corner (72 px tall; 64 px on phones), instead of a small button in the header. It still locks the gate and returns to the toddler grid. Pages get extra bottom padding so nothing ends up under it.
+- Checked in a browser on the home and watch pages at iPad landscape, iPad portrait and phone sizes; after tapping it the gear asks for the puzzle again.
