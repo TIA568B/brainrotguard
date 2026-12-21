@@ -1,9 +1,18 @@
 {% extends "toddler_base.html" %}
 {% block content %}
 <nav class="tbar tbar-top">
+    {% if not asleep %}
+    <a class="tbtn tbtn-top tbtn-back" id="tb-home" href="/toddler" aria-label="{{ t('Home') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>
+    </a>
+    <span class="tbar-gap"></span>
+    <a class="tbtn tbtn-top tbtn-chan" id="tb-channels" href="/toddler" aria-label="{{ t('Channels') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 4 4-4"/><rect x="2.5" y="7" width="19" height="13" rx="2.5"/><path d="M7 20v1.5M17 20v1.5"/></svg>
+    </a>
+    {% endif %}
     <a class="tbtn tbtn-gear" href="/toddler/gate" aria-label="{{ t('Settings') }}">&#x2699;&#xFE0F;</a>
 </nav>
-<main class="tgrid">
+<main class="tgrid" id="thome">
 {% if asleep %}
     <div class="tsleep" role="img" aria-label="{{ t('Sleep') }}">&#x1F634;</div>
 {% else %}
@@ -26,6 +35,9 @@
 </main>
 
 {% if not asleep %}
+{# Channels and one channel's videos, drawn by toddler-player.js on this same page. #}
+<main class="tgrid" id="tview" aria-live="polite"></main>
+
 {# One player for the whole visit. Every video plays in it, so once it has been started by a tap
    the browser lets later videos start with sound. #}
 <div class="tplayer" id="tplayer" data-state="closed">

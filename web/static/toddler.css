@@ -25,6 +25,27 @@ main { flex: 1; padding: var(--gap); }
 
 .tbar { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); padding: var(--gap); }
 .tbar-top { justify-content: flex-end; padding-bottom: 0; }
+.tbar-gap { flex: 1; }
+.tbar-top .tbtn-top { width: 15vmin; height: 15vmin; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; }
+.tbar-top .tbtn-top svg { width: 62%; height: 62%; fill: none; stroke: #000; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.tbar-top .tbtn-chan { background: #00d4ff; }
+.tbar-top .tbtn-back { background: #fff; }
+/* Which screen is showing: the home grid, or the channels / one channel area. */
+body:not([data-view="channels"]):not([data-view="channel"]) #tview { display: none; }
+body[data-view="channels"] #thome, body[data-view="channel"] #thome { display: none; }
+body:not([data-view="channels"]):not([data-view="channel"]) .tbtn-back { visibility: hidden; }
+body[data-view="channels"] .tbtn-chan { visibility: hidden; }
+
+/* A channel: up to four of its thumbnails in one big tile. */
+.tchan { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden;
+    box-shadow: 0 0 0 var(--ring) var(--card-ring, #fff); background: var(--card-ring, #222); transition: transform .12s ease-out; }
+.tchan:active { transform: scale(0.95); }
+.tcollage { position: absolute; inset: 0; display: grid; gap: 0.6vmin; background: var(--card-ring, #222);
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.tcollage img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; display: block; pointer-events: none; background: #111; }
+.tcollage-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tcollage-3, .tcollage-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.tcollage-3 img:first-child { grid-row: 1 / 3; }
 .tbtn { min-width: 22vmin; min-height: 22vmin; display: flex; align-items: center; justify-content: center; font-size: 12vmin;
     background: #fff; color: #000; border: 1.2vmin solid #ffd60a; border-radius: 4vmin; text-decoration: none; cursor: pointer; font-weight: 800; }
 .tbtn-off { visibility: hidden; }

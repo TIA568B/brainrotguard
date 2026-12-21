@@ -244,8 +244,9 @@
         document.body.classList.add('tp-open');
         setState('loading');
         load(vid);                                  // inside the tap, so it may start with sound
-        if (push) history.pushState({tp: vid}, '', '/toddler');
-        else if (history.state && history.state.tp) history.replaceState({tp: vid}, '', '/toddler');
+        var here = history.state || {view: 'home', depth: 0};
+        if (push) history.pushState(Object.assign({}, here, {tp: vid, depth: (here.depth || 0) + 1}), '', '/toddler');
+        else if (here.tp) history.replaceState(Object.assign({}, here, {tp: vid}), '', '/toddler');
 
         var seq = ++openSeq;
         Promise.resolve(flushed)
@@ -287,7 +288,7 @@
     });
     big.addEventListener('click', play);
 
-    // Cards on the home grid and in the suggestions row.
+    // Video cards anywhere on the page: home grid, a channel, the suggestions row.
     document.addEventListener('click', function (e) {
         var a = e.target.closest && e.target.closest('a.tcard[data-vid]');
         if (!a) return;
@@ -295,12 +296,146 @@
         open(a.getAttribute('data-vid'), state() === 'closed');
     });
 
-    // Home button and the tablet's back gesture both close the player.
+    // The player's home button steps back to wherever the video was opened from.
     home.addEventListener('click', function (e) {
         e.preventDefault();
         if (history.state && history.state.tp) history.back(); else close();
     });
-    window.addEventListener('popstate', function () { close(); });
+
+    // ---- Browsing: home grid, the channel list, one channel ----
+    // Drawn on this page, not loaded as new pages, so every video still plays in the one player.
+    // Each screen is a history entry, so the tablet's back gesture steps back through them.
+    var homeGrid = document.getElementById('thome');
+    var viewGrid = document.getElementById('tview');
+    var chanBtn = document.getElementById('tb-channels');
+    var backBtn = document.getElementById('tb-home');
+    var viewSeq = 0;
+
+    function card(v, i) {
+        var a = document.createElement('a');
+        a.className = 'tcard c' + (i % 4);
+        a.href = '/watch/' + v.video_id;
+        a.setAttribute('data-vid', v.video_id);
+        a.setAttribute('aria-label', v.title || '');
+        if (/^https:\/\//.test(v.thumbnail_url || '')) {
+            var img = document.createElement('img');
+            img.className = 'tthumb';
+            img.alt = '';
+            img.draggable = false;
+            img.decoding = 'async';
+            if (i >= 8) img.loading = 'lazy';
+            img.src = v.thumbnail_url;
+            a.appendChild(img);
+        }
+        if (v.progress_pct > 0) {
+            var bar = document.createElement('span');
+            bar.className = 'tprogress';
+            var fill = document.createElement('span');
+            fill.className = 'tprogress-fill';
+            fill.style.width = Math.min(100, v.progress_pct) + '%';
+            bar.appendChild(fill);
+            a.appendChild(bar);
+        }
+        return a;
+    }
+
+    function channelTile(ch, i) {
+        var a = document.createElement('a');
+        a.className = 'tchan c' + (i % 4);
+        a.href = '/toddler';
+        a.setAttribute('data-channel', ch.key);
+        a.setAttribute('aria-label', ch.name || '');
+        var grid = document.createElement('span');
+        grid.className = 'tcollage tcollage-' + Math.max(1, ch.thumbs.length);
+        ch.thumbs.forEach(function (src) {
+            if (!/^https:\/\//.test(src)) return;
+            var img = document.createElement('img');
+            img.alt = '';
+            img.draggable = false;
+            img.decoding = 'async';
+            img.src = src;
+            grid.appendChild(img);
+        });
+        a.appendChild(grid);
+        return a;
+    }
+
+    function fill(nodes, loading) {
+        while (viewGrid.firstChild) viewGrid.removeChild(viewGrid.firstChild);
+        nodes.forEach(function (n) { viewGrid.appendChild(n); });
+        if (!nodes.length && !loading) {
+            var empty = document.createElement('div');
+            empty.className = 'tsleep';
+            empty.setAttribute('role', 'img');
+            empty.textContent = '\uD83D\uDCED';
+            viewGrid.appendChild(empty);
+        }
+        window.scrollTo(0, 0);
+    }
+
+    function fetchView(url, draw) {
+        var seq = ++viewSeq;
+        fetch(url, {headers: {Accept: 'application/json'}})
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (seq !== viewSeq) return;
+                if (d.sleep) { window.location.replace('/toddler'); return; }   // bedtime: home shows it
+                draw(d);
+            })
+            .catch(function () {});
+    }
+
+    function showView(st) {
+        var view = (st && st.view) || 'home';
+        document.body.setAttribute('data-view', view);
+        if (view === 'channels') {
+            fill([], true);
+            fetchView('/toddler/channels', function (d) { fill((d.channels || []).map(channelTile)); });
+        } else if (view === 'channel') {
+            fill([], true);
+            fetchView('/toddler/channel?c=' + encodeURIComponent(st.channel || ''),
+                      function (d) { fill((d.videos || []).map(card)); });
+        } else {
+            viewSeq++;
+            window.scrollTo(0, 0);
+        }
+    }
+
+    function go(view, channel) {
+        var here = history.state || {view: 'home', depth: 0};
+        var st = {view: view, channel: channel || '', depth: (here.depth || 0) + 1};
+        history.pushState(st, '', '/toddler');
+        showView(st);
+    }
+
+    chanBtn.addEventListener('click', function (e) { e.preventDefault(); go('channels'); });
+    // The house in the top bar goes all the way back to the home grid.
+    backBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        var depth = (history.state && history.state.depth) || 0;
+        if (depth > 0) history.go(-depth); else showView(null);
+    });
+    viewGrid.addEventListener('click', function (e) {
+        var a = e.target.closest && e.target.closest('a.tchan[data-channel]');
+        if (!a) return;
+        e.preventDefault();
+        go('channel', a.getAttribute('data-channel'));
+    });
+
+    window.addEventListener('popstate', function (e) {
+        close();
+        showView(e.state);
+    });
+
+    // A reload keeps the history entry: show the screen it was on, without reopening a video.
+    if (!history.state) {
+        history.replaceState({view: 'home', depth: 0}, '', '/toddler');
+    } else if (history.state.tp) {
+        var st = Object.assign({}, history.state);
+        delete st.tp;
+        history.replaceState(st, '', '/toddler');
+    }
+    showView(history.state);
 
     document.addEventListener('visibilitychange', function () {
         if (document.visibilityState !== 'hidden') return;
@@ -313,7 +448,8 @@
     // A /watch link lands on /toddler?v=<id>: open it. There was no tap on this page yet,
     // so the browser may start it muted or wait for a tap on the video.
     if (cfg.startVideo) {
-        history.replaceState(null, '', '/toddler');
+        history.replaceState({view: 'home', depth: 0}, '', '/toddler');
+        showView(history.state);
         open(cfg.startVideo, true);
     }
 })();

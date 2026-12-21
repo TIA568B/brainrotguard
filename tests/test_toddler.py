@@ -327,3 +327,64 @@ def test_pick_suggestions_prefers_same_channel_and_skips_current():
         assert sum(i.startswith("a") for i in ids) == 2
     few = pick_suggestions([cur, {"video_id": "a0", "channel_name": "A"}], cur)
     assert [v["video_id"] for v in few] == ["a0"]
+
+
+# --- channels ---
+
+def _with_channels(c, channels: dict[str, tuple[str, list[str]]]):
+    """Fill the profile's channel cache: key -> (display name, video ids)."""
+    from web.cache import get_profile_cache, invalidate_catalog_cache
+    cache = get_profile_cache(c.app.state, "kid")
+    cache["channels"] = {
+        key: [{"video_id": vid, "title": vid, "channel_name": name, "channel_id": key,
+               "thumbnail_url": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg", "duration": 100}
+              for vid in vids]
+        for key, (name, vids) in channels.items()
+    }
+    cache["id_to_name"] = {key: name for key, (name, _) in channels.items()}
+    invalidate_catalog_cache(c.app.state)
+
+
+def test_home_has_channels_button(store):
+    html = _client(store).get("/toddler").text
+    assert 'id="tb-channels"' in html and 'id="tview"' in html
+
+
+def test_channels_lists_each_channel_with_thumbnails(store):
+    c = _client(store)
+    _with_channels(c, {"UCb": ("Bluey Songs", [f"b{i:010d}" for i in range(6)]),
+                       "UCa": ("art club", ["a0000000001"]),
+                       "UCe": ("Empty", [])})
+    d = c.get("/toddler/channels").json()
+    assert [ch["name"] for ch in d["channels"]] == ["art club", "Bluey Songs"]      # sorted, empty one left out
+    bluey = d["channels"][1]
+    assert bluey["key"] == "UCb" and len(bluey["thumbs"]) == 4
+    assert all(t.startswith("https://i.ytimg.com/") for t in bluey["thumbs"])
+
+
+def test_channel_returns_its_videos_and_rejects_unknown_keys(store):
+    c = _client(store)
+    _with_channels(c, {"UCb": ("Bluey Songs", ["b0000000001", "b0000000002"]),
+                       "UCa": ("art club", ["a0000000001"])})
+    vids = [v["video_id"] for v in c.get("/toddler/channel", params={"c": "UCb"}).json()["videos"]]
+    assert sorted(vids) == ["b0000000001", "b0000000002"]
+    assert c.get("/toddler/channel", params={"c": "UCnope"}).status_code == 404
+    assert c.get("/toddler/channel").status_code == 404
+
+
+def test_channel_views_respect_bedtime(store):
+    from data.child_store import ChildStore
+    c = _client(store)
+    _with_channels(c, {"UCb": ("Bluey Songs", ["b0000000001"])})
+    ChildStore(store, "kid").set_setting("daily_limit_minutes", "1")
+    store.record_watch_seconds("b0000000001", 90, profile_id="kid")
+    assert c.get("/toddler/channels").json() == {"sleep": True}
+    assert c.get("/toddler/channel", params={"c": "UCb"}).json() == {"sleep": True}
+    assert 'id="tb-channels"' not in c.get("/toddler").text
+
+
+def test_channel_endpoints_need_a_toddler_profile(store):
+    store.set_toddler_mode("kid", False)
+    c = _client(store)
+    assert c.get("/toddler/channels").status_code == 404
+    assert c.get("/toddler/channel", params={"c": "x"}).status_code == 404

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from web import gate
-from web.cache import build_catalog
+from web.cache import build_catalog, get_profile_cache
 from web.deps import get_child_store
 from web.helpers import (VIDEO_ID_RE, base_ctx, get_category_time_info, get_csrf_token, get_schedule_info,
                          get_time_limit_info, resolve_video_category, validate_csrf)
@@ -18,26 +18,46 @@ MAX_TILES = 120      # the home grid scrolls; thumbnails load lazily
 SUGGESTIONS = 4
 
 
-def playable_videos(state, cs) -> tuple[list[dict], bool]:
+def playable_videos(state, cs, channel: str = "") -> tuple[list[dict], bool]:
     """Catalog videos the child may start right now, and whether it is bedtime (nothing may play).
 
     Videos in a category whose daily budget is used up are left out, so a tap never
-    lands on a time's-up page.
+    lands on a time's-up page. With channel, only that channel's videos.
     """
     wl = state.wl_config
     time_info = get_time_limit_info(store=cs, wl_cfg=wl)
     schedule = get_schedule_info(store=cs, wl_cfg=wl)
     if (time_info and time_info["exceeded"]) or (schedule and not schedule["allowed"]):
         return [], True
-    videos = [v for v in build_catalog(state, profile_id=cs.profile_id) if v.get("video_id")]
+    videos = [v for v in build_catalog(state, channel_filter=channel, profile_id=cs.profile_id)
+              if v.get("video_id")]
     cat_info = get_category_time_info(store=cs, wl_cfg=wl)
     if cat_info:
         spent = {c for c, info in cat_info["categories"].items() if info["exceeded"]}
         if spent:
             videos = [v for v in videos if (v.get("category") or "fun") not in spent]
-            if not videos:
+            if not videos and not channel:     # nothing anywhere is left to play today
                 return [], True
     return videos, False
+
+
+def _card(v: dict) -> dict:
+    """What the toddler view's script needs to draw one video card."""
+    duration = int(v.get("duration") or 0)
+    progress = int(v.get("progress_seconds") or 0)
+    return {
+        "video_id": v["video_id"],
+        "title": v.get("title", ""),
+        "thumbnail_url": v.get("thumbnail_url") or "",
+        "progress_pct": min(100, round(progress * 100 / duration)) if duration and progress else 0,
+    }
+
+
+def _channel_keys(state, profile_id: str) -> dict[str, str]:
+    """Allowlisted channels in the profile's channel cache: cache key -> display name."""
+    cache = get_profile_cache(state, profile_id)
+    names = cache.get("id_to_name", {})
+    return {key: names.get(key, key) for key in cache.get("channels", {})}
 
 
 def pick_suggestions(videos: list[dict], current: dict, n: int = SUGGESTIONS) -> list[dict]:
@@ -98,6 +118,45 @@ async def toddler_home(request: Request, v: str = ""):
             "startVideo": v if (v and not asleep and VIDEO_ID_RE.match(v)) else "",
         },
     })
+
+
+@router.get("/toddler/channels")
+async def toddler_channels(request: Request):
+    """The child's channels, each with up to 4 thumbnails of what it has to play."""
+    profile = _profile(request)
+    if not profile or not profile.get("toddler_mode"):
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    state = request.app.state
+    cs = get_child_store(request)
+    _, asleep = playable_videos(state, cs)
+    if asleep:
+        return JSONResponse({"sleep": True})
+    channels = []
+    for key, name in sorted(_channel_keys(state, cs.profile_id).items(), key=lambda kv: kv[1].casefold()):
+        videos, _ = playable_videos(state, cs, channel=key)
+        if videos:
+            channels.append({
+                "key": key,
+                "name": name,
+                "thumbs": [v["thumbnail_url"] for v in videos if v.get("thumbnail_url")][:4],
+            })
+    return JSONResponse({"channels": channels})
+
+
+@router.get("/toddler/channel")
+async def toddler_channel(request: Request, c: str = ""):
+    """One channel's videos, newest first."""
+    profile = _profile(request)
+    state = request.app.state
+    if not profile or not profile.get("toddler_mode"):
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    cs = get_child_store(request)
+    if c not in _channel_keys(state, cs.profile_id):
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    videos, asleep = playable_videos(state, cs, channel=c)
+    if asleep:
+        return JSONResponse({"sleep": True})
+    return JSONResponse({"videos": [_card(v) for v in videos[:MAX_TILES]]})
 
 
 @router.get("/toddler/play/{video_id}")
