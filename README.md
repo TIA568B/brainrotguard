@@ -16,6 +16,7 @@
 ## Contents
 - [What Is This?](#what-is-this)
 - [Features](#features)
+- [What Watch Adds to BrainRotGuard](#what-watch-adds-to-brainrotguard)
 - [Quick Start](#quick-start)
 - [What You'll Need](#what-youll-need)
 - [Documentation](#documentation)
@@ -90,7 +91,7 @@ Now I curate his content and I can see the difference. He's not parroting gamer 
 - **Signal approval** — approve/deny from anywhere with one tap on a Signal poll
 - **Channel allow/block lists** — trust a channel once, and new videos from it are auto-approved
 - **Multi-child profiles** — separate PINs, watch history, and time budgets per child
-- **Edu/Fun categories** — label channels and videos as educational or entertainment, each with its own daily time limit
+- **Educational/Fun categories** — label channels and videos as Educational or Fun, each with its own daily time limit
 - **Daily screen time limits** — set separate limits for educational and entertainment content, or a single global limit
 - **Scheduled hours** — define when watching is allowed (e.g., 8am–7pm, not during school)
 - **Per-day schedules** — different time windows and limits for each day of the week (e.g., relaxed weekends, tighter school days)
@@ -112,6 +113,36 @@ Now I curate his content and I can see the difference. He's not parroting gamer 
 - **YouTube embeds** — videos play via `youtube-nocookie.com` by default, which keeps `www.youtube.com` out of your DNS allowlist. If YouTube shows a "confirm you're not a bot" wall, set `BRG_EMBED_HOST=https://www.youtube.com` (see [Configuration](docs/configuration.md#player-embed-origin))
 - **Single-file database** — all data is one SQLite file on your machine. Nothing phones home.
 - **Container runs as non-root** — Docker security best practice
+
+## What Watch Adds to BrainRotGuard
+
+Everything above comes from BrainRotGuard unless it says otherwise. This is what Watch changes or adds.
+
+### Toddler mode
+A view for children too young to read, turned on per profile with `/child toddler <name> on`.
+- **Home grid**: big 16:9 picture cards with no titles, a coloured ring and a bar showing how much has been watched. The cards come in a new random order on every visit. A big round button at the bottom swaps in videos that weren't on screen yet, also in a new order.
+- **One player for the whole visit**, in the style of YouTube Kids: tap the video to pause, tap again to play. When paused there's a big play button, a scrub bar with a large handle, a home button and 4 other videos to pick from, two from the same channel when there are any. YouTube's own controls, links and "up next" are hidden. Because the player is never reloaded, sound keeps working after the first tap. If a browser still starts the video muted, a big speaker button turns the sound on.
+- **Channels button** (a TV icon) in the top bar: one big tile per allowed channel, with the channel's logo in the middle. Tap a tile to see that channel's videos.
+- **Bedtime**: a sleep screen when the daily time is used up or it's outside allowed hours. Videos whose category is out of time today are left off the grid, so a tap never lands on a "time's up" page.
+- **Parent gate**: settings, search, requests, history and every adult page sit behind a two-step puzzle: a sum, then a word or letter match. A wrong answer starts the puzzle again, and too many wrong answers lock the gate for a few minutes. There are 5 difficulty levels per profile, set with `/child gate <name> <1-5>` and shown on the settings page.
+- **Installable app**: add it to the home screen on iPad or Android and it opens full screen on the toddler view, with an offline screen that has no text.
+
+### Signal instead of Telegram
+- Telegram support is removed. Approvals and every admin command go through Signal, using a signal-cli daemon that runs next to the app.
+- Messages come from **ApprovalBot**. Each request is a card with the video thumbnail, a bold title, the channel and length, and a Signal poll: Approve as Educational, Approve as Fun, Deny, allow or block the whole channel. If a poll can't be sent, or polls are turned off with `BRG_SIGNAL_POLLS=0`, you get short reply codes to type instead.
+- After you choose, the same message is edited to show the result, so the chat doesn't fill up with follow-ups. An approved video lists commands to undo or change it later: `/revoke_<id>`, `/edu_<id>`, `/fun_<id>`.
+- `/update` pulls and deploys the latest version from the chat. A small script on the host runs the update and sends the result back to the chat. See [PROD_RUNBOOK.md](PROD_RUNBOOK.md).
+- Only your own number (Note to Self) or the admin number you set can send commands. Groups and strangers are ignored, replayed messages are dropped and each sender is rate-limited.
+
+### Hardening
+- PINs are stored as salted scrypt hashes instead of plain text.
+- A strict Content Security Policy with no inline scripts or styles, and secure session cookies.
+- The container runs as a non-root user with all capabilities dropped, and the port listens on localhost only, ready for `tailscale serve` or another HTTPS proxy.
+
+### Look
+- The Watch name, logo and a soft mint and lilac palette. Plain wording in the bot and web UI, without emoji on buttons.
+
+The full list, with file names and tests, is in [CHANGES.md](CHANGES.md).
 
 ## Quick Start
 

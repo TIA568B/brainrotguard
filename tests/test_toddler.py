@@ -505,3 +505,27 @@ def test_channel_endpoints_need_a_toddler_profile(store):
     c = _client(store)
     assert c.get("/toddler/channels").status_code == 404
     assert c.get("/toddler/channel", params={"c": "x"}).status_code == 404
+
+
+def test_shuffle_puts_videos_not_on_screen_first(store):
+    _fill(store, 8)
+    c = _client(store)
+    home = c.get("/toddler").text
+    assert 'id="tb-shuffle"' in home
+    seen = [f"vid{i:08d}" for i in range(5)]
+    vids = [v["video_id"] for v in c.get("/toddler/shuffle", params={"seen": ",".join(seen)}).json()["videos"]]
+    assert sorted(vids) == sorted(f"vid{i:08d}" for i in range(8))
+    assert set(vids[:3]) == {f"vid{i:08d}" for i in range(5, 8)}
+    assert "Secret" not in json.dumps(c.get("/toddler/shuffle").json())
+
+
+def test_shuffle_respects_bedtime_and_needs_a_toddler_profile(store):
+    from data.child_store import ChildStore
+    _fill(store, 2)
+    c = _client(store)
+    ChildStore(store, "kid").set_setting("daily_limit_minutes", "1")
+    store.record_watch_seconds("vid00000000", 90, profile_id="kid")
+    assert c.get("/toddler/shuffle").json() == {"sleep": True}
+    assert 'id="tb-shuffle"' not in c.get("/toddler").text
+    store.set_toddler_mode("kid", False)
+    assert c.get("/toddler/shuffle").status_code == 404

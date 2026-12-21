@@ -272,3 +272,10 @@ The user's commit 62761ae (one player for the whole visit) replaces the `/toddle
 - Approving from a request no longer offers a second poll (Revoke / Move). The edited request ends with the commands instead: `Revoke: /revoke_<id>` and `Move to Fun: /fun_<id>` (or `/edu_<id>`).
 - New commands `/edu_<id>` and `/fun_<id>` move an approved video to that category (`_cmd_setcat` in `bot/commands.py`). `/revoke_<id>` now also refreshes the child's view straight away, and replies in plain text.
 - Tests: `tests/test_approval_buttons.py`, `test_request_comes_with_a_poll_and_a_vote_decides` in `tests/test_signal_bot.py`.
+
+## Toddler shuffle button, gate tile, README
+
+- A big round yellow button under the toddler home grid swaps in new videos. It sends the ids on screen to `GET /toddler/shuffle?seen=...`, which returns the playable videos in random order, those not on screen first (up to 120). Bedtime answers `{"sleep": true}` and the page reloads to the sleep screen; a profile not in toddler mode gets 404. The button spins while loading, is hidden in the channels views and at bedtime, and the grid scrolls back to the top.
+- `/toddler/settings`: the brain tile became a labelled, non-button "Gate difficulty" panel showing the level and the `/child gate <name> 1-5` command that changes it.
+- README: new section "What Watch Adds to BrainRotGuard".
+- Tests: 2 new in `tests/test_toddler.py`. Checked in a browser at tablet size: the order changes, the button hides in the channels view, the settings panel reads correctly.

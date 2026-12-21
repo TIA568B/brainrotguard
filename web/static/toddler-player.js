@@ -420,6 +420,27 @@
     }
 
     chanBtn.addEventListener('click', function (e) { e.preventDefault(); go('channels'); });
+
+    // The button under the home grid: swap in videos not on screen yet, in a new order.
+    var shuffleBtn = document.getElementById('tb-shuffle');
+    if (shuffleBtn) shuffleBtn.addEventListener('click', function () {
+        if (shuffleBtn.getAttribute('aria-busy') === 'true') return;
+        shuffleBtn.setAttribute('aria-busy', 'true');
+        var seen = Array.prototype.map.call(homeGrid.querySelectorAll('a.tcard[data-vid]'),
+                                            function (a) { return a.getAttribute('data-vid'); });
+        fetch('/toddler/shuffle?seen=' + encodeURIComponent(seen.join(',')), {credentials: 'same-origin'})
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.sleep) { location.href = '/toddler'; return; }
+                var videos = d.videos || [];
+                if (!videos.length) return;
+                while (homeGrid.firstChild) homeGrid.removeChild(homeGrid.firstChild);
+                videos.forEach(function (v, i) { homeGrid.appendChild(card(v, i)); });
+                window.scrollTo({top: 0, behavior: 'smooth'});
+            })
+            .catch(function () {})
+            .then(function () { shuffleBtn.removeAttribute('aria-busy'); });
+    });
     // The house in the top bar goes all the way back to the home grid.
     backBtn.addEventListener('click', function (e) {
         e.preventDefault();

@@ -32,7 +32,16 @@ main { flex: 1; padding: var(--gap); }
 .tbar-top .tbtn-back { background: #fff; }
 /* Which screen is showing: the home grid, or the channels / one channel area. */
 body:not([data-view="channels"]):not([data-view="channel"]) #tview { display: none; }
-body[data-view="channels"] #thome, body[data-view="channel"] #thome { display: none; }
+body[data-view="channels"] #thome, body[data-view="channel"] #thome,
+body[data-view="channels"] .tshuffle-row, body[data-view="channel"] .tshuffle-row { display: none; }
+/* The shuffle button under the home grid: new videos in a new order */
+.tshuffle-row { display: flex; justify-content: center; padding: 2vmin 0 calc(6vmin + env(safe-area-inset-bottom, 0px)); }
+.tshuffle-row .tshuffle { width: 24vmin; height: 24vmin; min-width: 0; min-height: 0; padding: 0; border-radius: 50%;
+    background: #ffd60a; border: 1.2vmin solid #fff; }
+.tshuffle svg { width: 60%; height: 60%; fill: none; stroke: #000; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.tshuffle[aria-busy="true"] svg { animation: tspin 0.8s linear infinite; }
+@keyframes tspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .tshuffle[aria-busy="true"] svg { animation: none; } }
 body:not([data-view="channels"]):not([data-view="channel"]) .tbtn-back { visibility: hidden; }
 body[data-view="channels"] .tbtn-chan { visibility: hidden; }
 
@@ -62,6 +71,13 @@ body[data-view="channels"] .tbtn-chan { visibility: hidden; }
 .tile:active, .tbtn:active { transform: scale(0.96); }
 .ticon { font-size: 16vmin; line-height: 1.1; }
 .tlabel { font-size: 5vmin; padding: 1vmin; text-align: center; }
+/* The gate difficulty panel: information, not a button (flat, dashed, no press effect) */
+.tinfo { display: flex; flex-direction: column; justify-content: center; gap: 1.2vmin; min-height: 30vmin; padding: 3vmin;
+    border: 0.6vmin dashed #888; border-radius: 4vmin; background: #1c1c1c; color: #fff; text-align: center; }
+.tinfo-title { font-size: 4.5vmin; font-weight: 700; }
+.tinfo-value { font-size: 10vmin; font-weight: 800; line-height: 1; }
+.tinfo-note { font-size: 2.8vmin; color: #ccc; line-height: 1.3; }
+.tinfo-note code { color: #fff; white-space: nowrap; }
 
 /* ---- Parent gate ---- */
 .tgate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap); }

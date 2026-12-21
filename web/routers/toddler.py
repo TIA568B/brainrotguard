@@ -131,6 +131,24 @@ async def toddler_home(request: Request, v: str = ""):
     })
 
 
+@router.get("/toddler/shuffle")
+async def toddler_shuffle(request: Request, seen: str = ""):
+    """A fresh home grid in random order: videos not on screen now (seen) come first."""
+    profile = _profile(request)
+    if not profile or not profile.get("toddler_mode"):
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    cs = get_child_store(request)
+    videos, asleep = playable_videos(request.app.state, cs)
+    if asleep:
+        return JSONResponse({"sleep": True})
+    on_screen = {v for v in seen.split(",")[:MAX_TILES] if VIDEO_ID_RE.match(v)}
+    fresh = [v for v in videos if v["video_id"] not in on_screen]
+    again = [v for v in videos if v["video_id"] in on_screen]
+    random.shuffle(fresh)
+    random.shuffle(again)
+    return JSONResponse({"videos": [_card(v) for v in (fresh + again)[:MAX_TILES]]})
+
+
 @router.get("/toddler/channels")
 async def toddler_channels(request: Request):
     """The child's channels, each with up to 4 thumbnails of what it has to play and its logo."""
@@ -313,6 +331,7 @@ async def settings_page(request: Request):
         "csrf_token": get_csrf_token(request),
         "level": gate.effective_level(profile.get("gate_level")),
         "max_level": gate.MAX_LEVEL,
+        "profile_name": profile.get("display_name") or "",
     })
 
 
