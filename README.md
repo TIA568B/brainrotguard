@@ -26,7 +26,7 @@
 
 Watch puts you in control of what your kids watch on YouTube — without standing over their shoulder.
 
-Your child gets a simple web page on their tablet where they can search YouTube and request videos. Every request sends you a Signal message from ApprovalBot with the video thumbnail, title, channel, and length. You reply with a short code, such as `A 12`, to approve or deny it. If approved, the video starts playing on their tablet automatically.
+Your child gets a simple web page on their tablet where they can search YouTube and request videos. Every request sends you a Signal message from ApprovalBot with the video thumbnail, title, channel, and length. You tap an option in the poll under it to approve or deny it. If approved, the video starts playing on their tablet automatically.
 
 No YouTube account needed. No ads. No algorithmic rabbit holes. No "up next" autoplay.
 
@@ -87,7 +87,7 @@ Now I curate his content and I can see the difference. He's not parroting gamer 
 - **Dark theme** — easy on the eyes, designed for tablets, in soft mint and lilac
 
 ### For Parents
-- **Signal approval** — approve/deny from anywhere with a short reply code
+- **Signal approval** — approve/deny from anywhere with one tap on a Signal poll
 - **Channel allow/block lists** — trust a channel once, and new videos from it are auto-approved
 - **Multi-child profiles** — separate PINs, watch history, and time budgets per child
 - **Edu/Fun categories** — label channels and videos as educational or entertainment, each with its own daily time limit
