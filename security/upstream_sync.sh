@@ -14,7 +14,8 @@
 set -uo pipefail
 SEC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="${REPO:-$(dirname "$SEC_DIR")}"
-BRANCH="${BRANCH:-kidsafe-toddler}"
+# Branch of record = the branch the prod checkout is on (kidsafe-signal now); override with BRANCH=
+BRANCH="${BRANCH:-$(git -C "$REPO" symbolic-ref --short -q HEAD || echo kidsafe-signal)}"
 REMOTE="${REMOTE:-upstream}"
 UPSTREAM_REF="${UPSTREAM_REF:-$REMOTE/main}"
 STATE_DIR="${STATE_DIR:-$SEC_DIR/state}"
