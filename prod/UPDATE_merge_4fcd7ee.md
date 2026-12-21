@@ -35,6 +35,12 @@ Other decisions:
 
 Staging containers were removed after the check (`down -v`).
 
+## History rewrite before push
+The nine local commits (never pushed) held the KidSafe Signal account number in `prod/UPDATE_2026-12-21.md`. They were rewritten with `git filter-branch --tree-filter` over `origin/main..kidsafe-signal` (merge kept as a merge); the number became `+44KIDSAFE_NUMBER`. The other two numbers had no hits. Rescan of every commit message and every blob in the range: 0 hits. The tree differs from the deployed one only in that line. Prod runs the same code, so no redeploy.
+- Merge commit is now 4e8d035 (was e16f0ad); head before this note: 93db7f4 (was d738001).
+- Backup tag of the pre-rewrite head: `backup/pre-redact-e16f0ad` (local only, never push it: it still holds the number; delete it once you are happy).
+- Pushed with fast-forward only, no force.
+
 ## Rollback
 `prod/rollback.sh` (image `kidsafe-prod:rollback` is the pre-merge build). Not needed. Data: the update changed no DB schema; backups in `prod/backups/` (`videos-20261221-164721-*.db`, restore with `prod/restore.sh`).
-Code: `git revert -m 1 e16f0ad` (do not reset or force push).
+Code: `git revert -m 1 4e8d035` (do not reset or force push).
