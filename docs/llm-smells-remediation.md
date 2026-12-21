@@ -7,7 +7,7 @@ styling, nested or tabbed cards, emoji decoration, marketing copy, and the
 "tasteful AI" look. Its comments add three more: arrows used as icons,
 hand-drawn logos, and frosted-glass styling.
 
-Scope: the Telegram and Signal bot messages (`bot/`, `i18n/locales/nb.py`),
+Scope: the Telegram and Signal bot messages (`bot/`),
 the web templates (`web/templates/`) and the stylesheets (`web/static/*.css`).
 
 ## Summary
@@ -15,7 +15,7 @@ the web templates (`web/templates/`) and the stylesheets (`web/static/*.css`).
 | Smell | Where | Severity | Phase |
 |---|---|---|---|
 | Emoji on buttons and labels | `bot/approval.py` approval keyboards | High | 1 |
-| Emoji as status marks (✓, ⚠️, 📖, ☕) | `bot/timelimits.py`, `bot/commands.py`, `nb.py` | Medium | 2 |
+| Emoji as status marks (✓, ⚠️, 📖, ☕) | `bot/timelimits.py`, `bot/commands.py` | Medium | 2 |
 | Arrow used as an icon (`📚 → Edu`, `→ {category}`) | `bot/approval.py` | Medium | 1 |
 | Internals shown to users (database, cache, server, callback, profile ID) | bot strings | Medium | 2 |
 | Frosted glass and 135° gradients | `web/static/style.css` header, `.btn-primary`, `.request-status-badge` | Low | 3 |
@@ -52,9 +52,7 @@ Changes, all in `bot/approval.py` unless noted:
    "DENIED + CHANNEL BLOCKED") with sentence case, for example
    "Approved (Fun)" or "Denied, channel blocked". This is a judgment call:
    all caps does make the outcome easy to spot.
-6. **Translations:** add Norwegian (`nb`) entries for the new strings in
-   `i18n/locales/nb.py` and delete the keys that are no longer used.
-7. **Tests:** update any label assertions in `tests/test_signal_bot.py` and
+6. **Tests:** update any label assertions in `tests/test_signal_bot.py` and
    `tests/test_callback_router.py`. Add one test that builds each approval
    keyboard and checks that no button text contains emoji, so they don't
    creep back in.
@@ -64,7 +62,7 @@ buttons and all tests pass.
 
 ## Phase 2: other bot copy
 
-1. **Status marks in `bot/timelimits.py`** (18 lines, mirrored in `nb.py`):
+1. **Status marks in `bot/timelimits.py`** (18 lines):
    - `✓ **Schedule configured**` and similar headers become a bold header
      without the mark.
    - `Start: 08:00 ✓` becomes `Start: 08:00`.
@@ -112,6 +110,13 @@ the styles need work.
 
 Done when the pages look the same apart from the changes above. Compare
 screenshots of home, search, watch, requests and time's-up before and after.
+
+## Translations
+
+Only English is in scope. The Norwegian file (`i18n/locales/nb.py`) is not
+updated by this plan. Changed or new strings have no Norwegian entry, so
+`i18n.t()` shows them in English, and the entries for the old strings are
+simply no longer used.
 
 ## Not audited
 
