@@ -33,12 +33,12 @@ When a child requests a video, the parent receives a Telegram notification with 
 
 - **Approve (Edu)** / **Approve (Fun)** — approve the video and tag it as educational or entertainment
 - **Deny** — reject the video
-- **Allow Ch (Edu)** / **Allow Ch (Fun)** — allowlist the entire channel with a category + approve the video
+- **Allow channel (Edu)** / **Allow channel (Fun)** — allowlist the entire channel with a category + approve the video
 - **Block Channel** — blocklist the channel + deny the video
 
 After approval, two buttons remain:
 - **Revoke** — revoke approval (video becomes denied)
-- **→ Edu** / **→ Fun** — toggle the video's category without revoking
+- **Move to Edu** / **Move to Fun** — switch the video's category without revoking
 
 ## Channel Management
 

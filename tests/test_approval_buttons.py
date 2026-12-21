@@ -1,0 +1,115 @@
+"""Approval keyboards: plain-text labels, and the right buttons after each action."""
+
+import asyncio
+import re
+
+from bot.telegram_bot import BrainRotGuardBot
+from config import AppConfig, Config
+from data.video_store import VideoStore
+
+VID = "dQw4w9WgXcQ"
+# Emoji, pictographs, dingbats, arrows and the emoji variation selector.
+_DECORATION = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2190-\u21FF\u2B00-\u2BFF\uFE0F]")
+
+
+class _Query:
+    def __init__(self):
+        self.answers, self.markups = [], []
+
+    async def answer(self, text=""):
+        self.answers.append(text)
+
+    async def edit_message_caption(self, **kw):
+        self.markups.append(kw.get("reply_markup"))
+
+    async def edit_message_text(self, **kw):
+        self.markups.append(kw.get("reply_markup"))
+
+    async def edit_message_reply_markup(self, reply_markup=None):
+        self.markups.append(reply_markup)
+
+
+class _SendBot:
+    def __init__(self):
+        self.calls = []
+
+    async def send_message(self, **kw):
+        self.calls.append(kw)
+
+
+def _make_bot(tmp_path):
+    store = VideoStore(str(tmp_path / "videos.db"))
+    store.create_profile("default", "Default")
+    bot = BrainRotGuardBot(bot_token="token", admin_chat_id="-100123456", video_store=store,
+                           config=Config(app=AppConfig(locale="en")))
+    return bot, store
+
+
+def _labels(markup):
+    return [b.text for row in markup.inline_keyboard for b in row]
+
+
+def _run(coro):
+    async def _go():
+        await coro
+        await asyncio.sleep(0)
+    asyncio.run(_go())
+
+
+def test_request_buttons_are_plain_text(tmp_path):
+    bot, store = _make_bot(tmp_path)
+    try:
+        # A second child who already has the video approved adds the Auto-approve button.
+        store.create_profile("kid2", "Kid Two")
+        store.add_video(VID, "Title", "Channel", profile_id="kid2")
+        store.update_status(VID, "approved", profile_id="kid2")
+        sender = _SendBot()
+        bot._app = type("App", (), {"bot": sender})()
+
+        _run(bot.notify_new_request({"video_id": VID, "title": "Title", "channel_name": "Channel",
+                                     "duration": 60, "thumbnail_url": None}, profile_id="default"))
+
+        labels = _labels(sender.calls[0]["reply_markup"])
+        assert labels == ["Watch on YouTube", "Auto-approve", "Approve Edu", "Approve Fun", "Deny",
+                          "Allow channel (Edu)", "Allow channel (Fun)", "Block Channel"]
+        assert not [l for l in labels if _DECORATION.search(l)]
+    finally:
+        store.close()
+
+
+def test_approve_leaves_revoke_and_move(tmp_path):
+    bot, store = _make_bot(tmp_path)
+    try:
+        store.add_video(VID, "Title", "Channel", profile_id="default")
+        q = _Query()
+        _run(bot._cb_video_action(q, "approve_edu", "default", VID))
+        assert _labels(q.markups[-1]) == ["Revoke", "Move to Fun"]
+
+        _run(bot._cb_video_action(q, "setcat_fun", "default", VID))
+        assert _labels(q.markups[-1]) == ["Revoke", "Move to Edu"]
+        assert q.answers[-1] == "Moved to Entertainment"
+        assert store.get_video(VID, "default")["category"] == "fun"
+    finally:
+        store.close()
+
+
+def test_channel_allow_counts_as_approved(tmp_path):
+    bot, store = _make_bot(tmp_path)
+    try:
+        store.add_video(VID, "Title", "Channel", profile_id="default")
+        q = _Query()
+        _run(bot._cb_video_action(q, "allowchan_fun", "default", VID))
+        assert _labels(q.markups[-1]) == ["Revoke", "Move to Edu"]
+    finally:
+        store.close()
+
+
+def test_deny_leaves_no_buttons(tmp_path):
+    bot, store = _make_bot(tmp_path)
+    try:
+        store.add_video(VID, "Title", "Channel", profile_id="default")
+        q = _Query()
+        _run(bot._cb_video_action(q, "deny", "default", VID))
+        assert q.markups[-1] is None
+    finally:
+        store.close()

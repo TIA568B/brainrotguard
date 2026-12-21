@@ -26,7 +26,10 @@ Kept on purpose: the pulsing `.time-critical` bar. It shows real state (the
 child's time is running out), which is the one case where the gist allows
 animation.
 
-## Phase 1: approval messages (do first)
+## Phase 1: approval messages (done)
+
+Steps 1–4 and 6 are done. Step 5 (sentence-case status headers) was not
+attempted and is still open.
 
 Every new-request notification carries 7 or 8 buttons, each starting with an
 emoji: ▶️ ⚡ 📚 🎮 🚫 🔒. The follow-up keyboard after approving adds ↩️, plus

@@ -105,7 +105,7 @@ def _markup():
         [InlineKeyboardButton("Approve Edu", callback_data="approve_edu:kid:x"),
          InlineKeyboardButton("Approve Fun", callback_data="approve_fun:kid:x")],
         [InlineKeyboardButton("Deny", callback_data="deny:kid:x")],
-        [InlineKeyboardButton("Allow Ch Edu", callback_data="allowchan_edu:kid:x"),
+        [InlineKeyboardButton("Allow channel (Edu)", callback_data="allowchan_edu:kid:x"),
          InlineKeyboardButton(" ", callback_data="noop")],
     ])
 
@@ -114,7 +114,7 @@ def test_reply_codes():
     c = ReplyCodes()
     ref, block = c.register(ACC, _markup())
     assert f"A {ref} = Approve Fun" in block and f"D {ref} = Deny" in block and f"E {ref} = Approve Edu" in block
-    assert f"{ref} 4 = Allow Ch Edu" in block and "Watch: https://" in block
+    assert f"{ref} 4 = Allow channel (Edu)" in block and "Watch: https://" in block
     assert c.resolve(STRANGER, f"A {ref}") is None              # other chat
     assert c.resolve(ACC, f"a {ref}") == "approve_fun:kid:x"
     assert c.resolve(ACC, f"D {ref}") is None                   # single use: whole message spent
