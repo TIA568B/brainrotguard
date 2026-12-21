@@ -10,7 +10,6 @@ from web.cache import build_catalog, get_profile_cache
 from web.deps import get_child_store
 from web.helpers import (VIDEO_ID_RE, base_ctx, get_category_time_info, get_csrf_token, get_schedule_info,
                          get_time_limit_info, resolve_video_category, validate_csrf)
-from web.playback import ensure_approved_video
 from web.shared import limiter, templates
 
 router = APIRouter()
@@ -159,26 +158,58 @@ async def toddler_channel(request: Request, c: str = ""):
     return JSONResponse({"videos": [_card(v) for v in videos[:MAX_TILES]]})
 
 
+def _approved(request: Request, cs) -> list[dict]:
+    """The profile's approved videos (what the home shows). Nothing else is ever offered."""
+    return [v for v in build_catalog(request.app.state, profile_id=cs.profile_id) if v.get("video_id")]
+
+
+def _playable(request: Request, video_id: str):
+    """(child_store, video row, seconds left or -1) when this toddler profile may play `video_id` now, else None.
+
+    Only this profile's approved videos (what the home shows) qualify; nothing is looked up on YouTube here.
+    """
+    profile = _profile(request)
+    if not profile or not profile.get("toddler_mode") or not VIDEO_ID_RE.match(video_id):
+        return None
+    cs = get_child_store(request)
+    entry = next((v for v in _approved(request, cs) if v["video_id"] == video_id), None)
+    if not entry:
+        return None
+    video = cs.get_video(video_id)
+    if not video:   # approved through an allowed channel feed but not stored yet (as /watch does)
+        cs.add_video(video_id=video_id, title=entry.get("title") or "", channel_name=entry.get("channel_name") or "",
+                     thumbnail_url=entry.get("thumbnail_url"), duration=entry.get("duration"),
+                     channel_id=entry.get("channel_id"), is_short=bool(entry.get("is_short")))
+        cs.update_status(video_id, "approved")
+        video = cs.get_video(video_id)
+    if not video or video["status"] != "approved":
+        return None
+    allowed, remaining = time_left_for(request.app.state, cs, video)
+    return (cs, video, remaining) if allowed else None
+
+
 @router.get("/toddler/play/{video_id}")
 async def toddler_play(request: Request, video_id: str):
     """Start a video in the toddler player: checks it may play now and makes it the video being watched.
 
     The player is already loading the video when this is called, so a refusal stops it.
+    Lives under /toddler/ (the one prefix a locked session may reach); /watch stays behind the gate.
     """
     profile = _profile(request)
     if not profile or not profile.get("toddler_mode") or not VIDEO_ID_RE.match(video_id):
         return JSONResponse({"ok": False, "reason": "not_found"}, status_code=404)
-    state = request.app.state
-    cs = get_child_store(request)
-    video = await ensure_approved_video(request, cs, video_id)
-    if not video:
-        return JSONResponse({"ok": False, "reason": "not_found"}, status_code=404)
-    allowed, remaining = time_left_for(state, cs, video)
-    if not allowed:
-        return JSONResponse({"ok": False, "reason": "sleep"}, status_code=403)
+    ok = _playable(request, video_id)
+    if not ok:
+        state = request.app.state
+        cs = get_child_store(request)
+        # Sleep (hours/budget) differs from "not yours": the player shows bedtime for the first.
+        sleeping = playable_videos(state, cs)[1]
+        return JSONResponse({"ok": False, "reason": "sleep" if sleeping else "not_found"},
+                            status_code=403 if sleeping else 404)
+    cs, video, remaining = ok
+    videos, _ = playable_videos(request.app.state, cs)
     cs.record_view(video_id)
     request.session["watching"] = video_id      # the heartbeat only counts this video
-    videos, _ = playable_videos(state, cs)
     return JSONResponse({
         "ok": True,
         "video_id": video_id,

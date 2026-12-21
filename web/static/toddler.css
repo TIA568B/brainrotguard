@@ -3,7 +3,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; min-height: 100%; background: #000; color: #fff; }
 body.toddler { font-family: system-ui, sans-serif; font-size: 28px; font-weight: 800;
-    min-height: 100vh; display: flex; flex-direction: column; touch-action: manipulation;
+    min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; touch-action: manipulation;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 main { flex: 1; padding: var(--gap); }
 
@@ -74,7 +74,8 @@ body[data-view="channels"] .tbtn-chan { visibility: hidden; }
 
 /* ---- Player ---- */
 body.tp-open { overflow: hidden; overscroll-behavior: none; }
-.tplayer { position: fixed; inset: 0; z-index: 10; background: #000; overflow: hidden; }
+.tplayer { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh; z-index: 10; background: #000; overflow: hidden;
+    touch-action: none; overscroll-behavior: none; }
 /* Hidden, not removed, between videos: the same player is reused so later videos may start with sound. */
 .tplayer[data-state="closed"] { visibility: hidden; pointer-events: none; }
 .tp-stage, .tp-stage iframe, .tp-tap { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -147,3 +148,10 @@ body.tp-open { overflow: hidden; overscroll-behavior: none; }
 @media (orientation: portrait) and (max-width: 520px) { .tgrid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .tcard, .tp-home, .tp-big, .tp-bottom { transition: none; }
     .tcard:active, .tile:active, .tbtn:active { transform: none; } }
+
+/* Home-screen app: keep cards and buttons out from under the notch, status bar and home bar (viewport-fit=cover). */
+body.toddler { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.tp-home { top: calc(var(--gap) + env(safe-area-inset-top, 0px)); left: calc(var(--gap) + env(safe-area-inset-left, 0px)); }
+.tp-sound { top: calc(var(--gap) + env(safe-area-inset-top, 0px)); right: calc(var(--gap) + env(safe-area-inset-right, 0px)); }
+.tp-bottom { padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px)); }
+.tbtn:focus-visible, .tcard:focus-visible { outline: 1vmin solid #00e5ff; outline-offset: 0.5vmin; }
