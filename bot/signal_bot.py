@@ -9,7 +9,7 @@ send_photo, button presses, edits); this module maps it onto Signal messages:
 
 - Inline buttons become numbered reply codes: "A 12" approves request #12, "D 12" denies, "12 4"
   presses button 4 of message #12. Codes are single use and expire.
-- Input is accepted ONLY from allow-listed admin numbers (BRG_SIGNAL_ADMIN), and only in:
+- Input is accepted ONLY from allow-listed admins (BRG_SIGNAL_ADMIN: numbers or UUIDs), and only in:
   the approvals group (BRG_SIGNAL_GROUP_ID), a direct message to the Watch number, or a
   "Note to Self" when signal-cli is linked to an admin's own account. A stranger added to the group,
   every other group, and every other sender are dropped without being read or logged.
@@ -17,7 +17,7 @@ send_photo, button presses, edits); this module maps it onto Signal messages:
 - Replays are dropped (duplicate or stale timestamps) and each sender is rate limited.
 
 Env: BRG_SIGNAL_URL (default http://signal-cli:8080), BRG_SIGNAL_ACCOUNT (E.164 number of the
-signal-cli account), BRG_SIGNAL_ADMIN (comma list of E.164 admin numbers; defaults to the account),
+signal-cli account), BRG_SIGNAL_ADMIN (comma list of E.164 admin numbers or Signal UUIDs; defaults to the account),
 BRG_SIGNAL_GROUP_ID (optional base64 group id: approvals go there; set by prod/signal_make_group.sh),
 BRG_SIGNAL_NAME (the profile name people see; default ApprovalBot, empty to leave the profile alone).
 """
@@ -43,6 +43,7 @@ from bot.core import BrainRotGuardBot
 logger = logging.getLogger(__name__)
 
 E164 = re.compile(r"^\+[1-9]\d{6,14}$")
+UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)   # Signal ACI
 GROUP_ID = re.compile(r"^[A-Za-z0-9+/=_-]{16,100}$")
 MAX_TEXT_IN = 500          # longer inbound messages are cut
 MAX_TEXT_OUT = 6000
@@ -75,9 +76,9 @@ def signal_config_from_env(env=os.environ) -> Optional[dict]:
         logger.warning("BRG_SIGNAL_ACCOUNT is not an E.164 number: Signal backend disabled")
         return None
     admins = [a.strip() for a in (env.get("BRG_SIGNAL_ADMIN", "") or account).split(",") if a.strip()]
-    bad = [a for a in admins if not E164.match(a)]
+    bad = [a for a in admins if not (E164.match(a) or UUID.match(a))]
     if bad or not admins:
-        logger.warning("BRG_SIGNAL_ADMIN has %d invalid number(s): Signal backend disabled", len(bad))
+        logger.warning("BRG_SIGNAL_ADMIN has %d invalid entry(ies): Signal backend disabled", len(bad))
         return None
     url = env.get("BRG_SIGNAL_URL", "http://signal-cli:8080").strip().rstrip("/")
     if not url.startswith(("http://", "https://")):
@@ -248,8 +249,11 @@ def extract_admin_message(event: dict, account: str, admins: list[str],
     env = obj.get("envelope")
     if not isinstance(env, dict):
         return None
-    src = env.get("sourceNumber") or env.get("source")
-    if src not in admins:
+    ids = [i for i in (env.get("sourceUuid"), env.get("sourceNumber"), env.get("source")) if i]
+    # A sender who hides their number has only a UUID, so any of the ids may be the allow-listed one.
+    # The matched allow-list entry (UUID first) is the one stable sender id.
+    src = next((i for i in ids if i in admins), None)
+    if src is None:
         return None                      # sender allow-list first: a stranger in the group is dropped here
     dm = env.get("dataMessage")
     if isinstance(dm, dict):
@@ -263,7 +267,7 @@ def extract_admin_message(event: dict, account: str, admins: list[str],
         msg, ts = dm, dm.get("timestamp") or env.get("timestamp")
     else:
         sent = (env.get("syncMessage") or {}).get("sentMessage")
-        if not isinstance(sent, dict) or src != account:
+        if not isinstance(sent, dict) or account not in ids:
             return None
         gid = _group_id(sent)
         dest = sent.get("destinationNumber") or sent.get("destination")
