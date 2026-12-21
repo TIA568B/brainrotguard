@@ -23,6 +23,7 @@ from bot.activity import ActivityMixin
 from bot.approval import ApprovalMixin
 from bot.channels import ChannelMixin
 from bot.commands import CommandsMixin
+from bot.prod_update import UpdateMixin
 from bot.setup import SetupMixin
 from bot.timelimits import TimeLimitMixin
 from data.child_store import ChildStore
@@ -40,7 +41,7 @@ from i18n import (
 logger = logging.getLogger(__name__)
 
 
-class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, CommandsMixin, ActivityMixin):
+class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, CommandsMixin, ActivityMixin, UpdateMixin):
     """Telegram bot for parent video approval."""
 
     def __init__(self, bot_token: str, admin_chat_id: str, video_store, config=None,
@@ -59,6 +60,7 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
         self.on_channel_change = None  # callback when channel lists change
         self.on_video_change = None  # callback when video status changes
         self._update_check_task = None  # background version check loop
+        self._update_result_task = None  # reports /update results from the host
         # Load starter channels
         from data.starter_channels import load_starter_channels
         self._starter_channels = load_starter_channels(starter_channels_path)
@@ -234,7 +236,7 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
         "channel": "_cmd_channel", "search": "_cmd_search", "filter": "_cmd_filter",
         "watch": "_cmd_watch", "time": "_cmd_timelimit", "changelog": "_cmd_changelog",
         "shorts": "_cmd_shorts", "searchmode": "_cmd_searchmode", "autoload": "_cmd_autoload",
-        "child": "_cmd_child", "setup": "_cmd_setup",
+        "child": "_cmd_child", "setup": "_cmd_setup", "update": "_cmd_update",
     }
 
     async def start(self) -> None:
@@ -271,6 +273,7 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
         await self._send_setup_hub_if_first_run()
 
         self._update_check_task = asyncio.create_task(self._version_check_loop())
+        self._start_update_result_loop()
 
     async def _send_setup_hub_if_first_run(self) -> None:
         """Send the setup hub to the admin when no channel is configured yet."""
@@ -295,8 +298,9 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
 
     async def stop(self) -> None:
         """Stop the bot."""
-        if self._update_check_task:
-            self._update_check_task.cancel()
+        for task in (self._update_check_task, self._update_result_task):
+            if task:
+                task.cancel()
         if self._app:
             logger.info("Stopping BrainRotGuard bot...")
             await self._app.updater.stop()

@@ -17,8 +17,10 @@ services:
       - BRG_FORWARDED_ALLOW_IPS=172.31.40.1   # the bridge gateway = how the host proxy appears to the container
       - BRG_NOTIFY_BACKEND=signal
       - BRG_SIGNAL_URL=http://signal-cli:8080
+      - BRG_UPDATE_DIR=/app/requests          # /update drops a request here; prod/update_runner.sh on the host runs it
     volumes:
       - kidsafe_prod_db:/app/db
+      - ./requests:/app/requests              # create it first: see PROD_RUNBOOK.md, Update from chat
     networks: [prod, signal_internal]
     depends_on: [signal-cli]
 

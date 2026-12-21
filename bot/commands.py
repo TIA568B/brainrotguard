@@ -259,7 +259,8 @@ class CommandsMixin:
                 "`/child add <name> [pin]`\n"
                 "`/child remove|rename|pin <name>`\n\n"
                 "**Setup:**\n"
-                "`/setup` - Interactive setup hub\n\n",
+                "`/setup` - Interactive setup hub\n"
+                "`/update` - Update the server to the latest version\n\n",
                 app_name=self.tr("App Name"),
                 version=__version__,
             )

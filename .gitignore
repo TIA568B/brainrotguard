@@ -22,3 +22,6 @@ prod/.env
 prod/.rollback*
 security/state/
 prod/signal-link.png
+prod/requests/
+prod/logs/
+prod/.update.lock

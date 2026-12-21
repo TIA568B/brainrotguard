@@ -163,3 +163,4 @@ Manage child profiles. Each profile has its own PIN, watch history, and time bud
 |---------|-------------|
 | `/help` | Show all available commands |
 | `/changelog` | Show what's new in the latest version |
+| `/update` | Ask the server to run `prod/update.sh` (backup, pull, scans, rebuild, redeploy). The result is sent to the chat when it finishes. Needs the host runner; see `PROD_RUNBOOK.md`. |

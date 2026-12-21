@@ -221,3 +221,9 @@ The user's commit 62761ae (one player for the whole visit) replaces the `/toddle
 - **Theirs** for the toddler UI and player: the player lives in `toddler_home.html` and `web/static/toddler-player.js`, cards open it in place, `/toddler/play/<id>` is a JSON endpoint. Dropped (replaced by theirs): our `toddler_watch.js`, `toddler_watch.html` and our unmute speaker button (their `.tp-sound` button does it), our `.tp-speaker` CSS.
 - **Ours** for security and platform: adult gate on every normal route (so `/watch/<id>` for a locked toddler goes to the gate, not to their `/toddler?v=` redirect); the play endpoint plays only this profile's approved videos (`_playable`, no YouTube lookup, no auto-approve), inside hours and budgets (`time_left_for`); no inline script or style; service worker does not cache `toddler.css` or `toddler-player.js` (cache bumped to v7, their precache of both removed); `?v=` hash on `toddler-player.js`; safe-area padding, `100dvh`, focus outlines.
 - Their player starts muted-or-not inside the tap, has `playsinline=1`, sandboxed iframe and a sound button when muted: no fallback from us was needed.
+
+## `/update` from chat
+
+- `/update` (admins only, Signal and Telegram) queues `prod/update.sh` on the host and sends the result to the admin chat when it finishes: ok, stopped by the scan gate, rolled back, or failed, with the last log lines. `bot/prod_update.py`.
+- The container only drops a request file in `prod/requests` (mounted at `/app/requests`, `BRG_UPDATE_DIR`). `prod/update_runner.sh`, run every minute on the host, runs the update. One at a time; logs in `prod/logs`.
+- Setup: `PROD_RUNBOOK.md`, "Update from chat". Tests: `tests/test_prod_update.py`.

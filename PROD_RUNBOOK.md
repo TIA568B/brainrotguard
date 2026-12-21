@@ -80,6 +80,32 @@ Tested once on 2026-12-19: gates passed (SCA 0, SAST 0 critical/high), rebuilt a
 
 A DB schema change is not rolled back by step 6: restore the step-1 backup with `prod/restore.sh` if needed.
 
+### Update from chat (`/update`)
+The bot runs inside `kidsafe-prod`, which has no Docker and is itself replaced by the update, so it does not run `update.sh` itself:
+
+1. `/update` (admins only, Signal or Telegram) writes `prod/requests/update.request`. The folder is mounted in the container at `/app/requests` (`BRG_UPDATE_DIR`).
+2. `prod/update_runner.sh` on the host, run every minute, finds the request and runs `prod/update.sh`. The log goes to `prod/logs/update-<stamp>.log`; the newest 20 are kept.
+3. The runner writes `prod/requests/update.result`: ok, gate (scans found critical or high findings), rolled_back, or failed, plus the last 15 log lines.
+4. The bot sends that to the admin chat within 20 s, including after the restart, then deletes it.
+
+Only one update runs at a time (`flock`); a second `/update` while one is queued or running gets "already queued/running". The container gains no new powers: it can only drop the request file. Anyone who controls the app could therefore start an update, which only runs the gated `update.sh` on what is in git.
+
+One-time setup on the host (as `dc`, from `/home/dc/KidSafe`):
+
+```bash
+sudo install -d -m 2770 -o dc -g 999 prod/requests
+```
+
+```bash
+prod/update.sh
+```
+
+```bash
+(crontab -l 2>/dev/null; echo '* * * * * /home/dc/KidSafe/prod/update_runner.sh') | crontab -
+```
+
+The first command makes a folder both `dc` and the container user (999) can write. The second deploys once by hand, so the container gets the mount and `BRG_UPDATE_DIR`. The third runs the runner every minute; a kirocrew-cron job or a systemd timer works too, as long as it runs as a user with Docker access. Without the folder, `/update` answers "not set up". If Docker created the folder first (owned by root), remove it and run the first command again.
+
 ## Scheduled jobs (kirocrew-cron, no LLM)
 
 | Id | Name | When | Command |
