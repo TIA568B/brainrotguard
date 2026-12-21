@@ -97,7 +97,9 @@ def test_toddler_home_has_big_touch_ui_and_no_small_text(store):
     c = _client(store)
     html = c.get("/toddler").text
     assert "toddler.css" in html and "tbtn-gear" in html
-    assert "<input" not in html and "<h1" not in html
+    # Nothing to type: the player's scrub bar is the only input.
+    assert re.findall(r"<input\b[^>]*>", html) == ['<input type="range" id="tp-seek" min="0" max="1000" step="1" value="0" aria-label="Position">']
+    assert "<h1" not in html
     css = (__import__("pathlib").Path(__file__).resolve().parent.parent / "web/static/toddler.css").read_text()
     assert "orientation: landscape" in css and "orientation: portrait" in css
     sizes = [int(x) for x in re.findall(r"font-size:\s*(\d+)px", css)]
@@ -235,15 +237,60 @@ def test_home_lists_all_videos_as_cards(store):
     assert "?page=" not in html
 
 
-def test_toddler_watch_uses_toddler_player_with_suggestions(store):
+def test_watch_link_opens_in_toddler_player(store):
     ids = _add_videos(store)
-    r = _client(store).get(f"/watch/{ids[0]}")
+    c = _client(store)
+    r = c.get(f"/watch/{ids[0]}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/toddler?v={ids[0]}"
+    html = c.get(f"/toddler?v={ids[0]}").text
+    cfg = json.loads(re.search(r'id="tp-config"[^>]*>(.*?)</script>', html, re.S).group(1))
+    assert cfg["startVideo"] == ids[0] and cfg["embedHost"].startswith("https://")
+    assert 'id="tplayer"' in html and "toddler-player.js" in html
+    bad = c.get("/toddler?v=bad").text
+    assert json.loads(re.search(r'id="tp-config"[^>]*>(.*?)</script>', bad, re.S).group(1))["startVideo"] == ""
+
+
+def test_play_endpoint_starts_watch_and_returns_suggestions(store):
+    ids = _add_videos(store)
+    c = _client(store)
+    r = c.get(f"/toddler/play/{ids[0]}")
     assert r.status_code == 200
-    assert 'id="tplayer"' in r.text and "controls=0" in r.text and 'id="tp-seek"' in r.text
-    next_block = r.text.split('class="tp-next"', 1)[1].split("</div>", 1)[0]
-    shown = re.findall(r'href="/watch/([^"]+)"', next_block)
+    d = r.json()
+    assert d["ok"] and d["video_id"] == ids[0] and d["remaining_sec"] == -1
+    shown = [s["video_id"] for s in d["suggestions"]]
     assert len(shown) == 4 and ids[0] not in shown and len(set(shown)) == 4
-    assert 'href="/toddler"' in r.text
+    # The heartbeat now counts this video, and only this one.
+    assert c.post("/api/watch-heartbeat", json={"video_id": ids[0], "seconds": 10}).status_code == 200
+    assert c.post("/api/watch-heartbeat", json={"video_id": ids[1], "seconds": 10}).status_code == 400
+
+
+def test_play_endpoint_refuses_unknown_and_unapproved(store):
+    ids = _add_videos(store)
+    store.update_status(ids[1], "denied", profile_id="kid")
+    c = _client(store)
+    assert c.get("/toddler/play/nosuchvide0").status_code == 404
+    assert c.get(f"/toddler/play/{ids[1]}").status_code == 404
+    assert c.get("/toddler/play/bad").status_code == 404
+
+
+def test_play_endpoint_out_of_time(store):
+    from data.child_store import ChildStore
+    ids = _add_videos(store)
+    ChildStore(store, "kid").set_setting("daily_limit_minutes", "1")
+    store.record_watch_seconds(ids[1], 90, profile_id="kid")
+    c = _client(store)
+    r = c.get(f"/toddler/play/{ids[0]}")
+    assert r.status_code == 403 and r.json() == {"ok": False, "reason": "sleep"}
+    html = c.get(f"/toddler?v={ids[0]}").text
+    assert 'class="tsleep"' in html and 'id="tplayer"' not in html
+
+
+def test_play_endpoint_reports_budget_left(store):
+    from data.child_store import ChildStore
+    ids = _add_videos(store)
+    ChildStore(store, "kid").set_setting("daily_limit_minutes", "10")
+    store.record_watch_seconds(ids[1], 60, profile_id="kid")
+    assert _client(store).get(f"/toddler/play/{ids[0]}").json()["remaining_sec"] == 540
 
 
 def test_parent_with_open_gate_gets_regular_player(store):
@@ -252,18 +299,6 @@ def test_parent_with_open_gate_gets_regular_player(store):
     _open_gate(c)
     html = c.get(f"/watch/{ids[0]}").text
     assert 'id="tplayer"' not in html and 'id="ytplayer"' in html
-
-
-def test_toddler_watch_out_of_time_goes_home(store):
-    from data.child_store import ChildStore
-    ids = _add_videos(store)
-    cs = ChildStore(store, "kid")
-    cs.set_setting("daily_limit_minutes", "1")
-    store.record_watch_seconds(ids[1], 90, profile_id="kid")
-    c = _client(store)
-    r = c.get(f"/watch/{ids[0]}", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/toddler"
-    assert 'class="tsleep"' in c.get("/toddler").text
 
 
 def test_spent_category_is_hidden_from_home(store):

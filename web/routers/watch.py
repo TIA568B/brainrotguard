@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from web.shared import templates, limiter
-from web.deps import get_child_store, get_extractor
+from web.deps import get_child_store
 from web.helpers import (
     VIDEO_ID_RE, HeartbeatRequest,
     _HEARTBEAT_MIN_INTERVAL, _HEARTBEAT_EVICT_AGE,
@@ -14,9 +14,8 @@ from web.helpers import (
     get_time_limit_info, get_category_time_info,
     get_schedule_info, get_next_start_time,
 )
-from web.cache import invalidate_catalog_cache
 from web.gate import is_toddler_locked
-from web.routers.toddler import pick_suggestions, playable_videos
+from web.playback import ensure_approved_video
 from i18n import category_label
 
 router = APIRouter()
@@ -57,44 +56,17 @@ async def watch_video(request: Request, video_id: str):
         return RedirectResponse(url="/", status_code=303)
     state = request.app.state
     wl_cfg = state.wl_config
-    cs = get_child_store(request)
-    video = cs.get_video(video_id)
 
-    if not video:
-        # Video not in DB -- auto-approve if channel is allowlisted
-        extractor = get_extractor(request)
-        metadata = await extractor.extract_metadata(video_id)
-        if not metadata:
-            return RedirectResponse(url="/", status_code=303)
-        if not cs.is_channel_allowed(metadata['channel_name'],
-                                     channel_id=metadata.get('channel_id') or ""):
-            return RedirectResponse(url="/", status_code=303)
-        cs.add_video(
-            video_id=metadata['video_id'],
-            title=metadata['title'],
-            channel_name=metadata['channel_name'],
-            thumbnail_url=metadata.get('thumbnail_url'),
-            duration=metadata.get('duration'),
-            channel_id=metadata.get('channel_id'),
-            is_short=metadata.get('is_short', False),
-            yt_view_count=metadata.get('view_count'),
-        )
-        cs.update_status(video_id, "approved")
-        invalidate_catalog_cache(state)
-        video = cs.get_video(video_id)
-
-    if not video or video["status"] != "approved":
-        return RedirectResponse(url="/", status_code=303)
-
+    # A locked toddler session plays everything in the toddler view's own player.
     vs = state.video_store
     child_id = request.session.get("child_id")
-    toddler = is_toddler_locked(request.session, vs.get_profile(child_id) if (vs and child_id) else None)
+    if is_toddler_locked(request.session, vs.get_profile(child_id) if (vs and child_id) else None):
+        return RedirectResponse(url=f"/toddler?v={video_id}", status_code=303)
 
-    def blocked(template: str, ctx: dict):
-        # A toddler never sees the time's-up or outside-hours pages; their home shows bedtime instead.
-        if toddler:
-            return RedirectResponse(url="/toddler", status_code=303)
-        return templates.TemplateResponse(request, template, ctx)
+    cs = get_child_store(request)
+    video = await ensure_approved_video(request, cs, video_id)
+    if not video:
+        return RedirectResponse(url="/", status_code=303)
 
     video_cat = resolve_video_category(video, store=cs)
     locale = getattr(request.app.state, "locale", "en")
@@ -110,7 +82,7 @@ async def watch_video(request: Request, video_id: str):
                 if not info["exceeded"] and c != video_cat:
                     c_label = category_label(c, locale)
                     available.append({"name": c, "label": c_label, "remaining_min": info["remaining_min"]})
-            return blocked("timesup.html", {
+            return templates.TemplateResponse(request, "timesup.html", {
                 **base,
                 "time_info": cat_budget,
                 "category": cat_label,
@@ -122,7 +94,7 @@ async def watch_video(request: Request, video_id: str):
     else:
         time_info = get_time_limit_info(store=cs, wl_cfg=wl_cfg)
         if time_info and time_info["exceeded"]:
-            return blocked("timesup.html", {
+            return templates.TemplateResponse(request, "timesup.html", {
                 **base,
                 "time_info": time_info,
                 "next_start": get_next_start_time(store=cs, wl_cfg=wl_cfg),
@@ -130,23 +102,13 @@ async def watch_video(request: Request, video_id: str):
 
     schedule_info = get_schedule_info(store=cs, wl_cfg=wl_cfg)
     if schedule_info and not schedule_info["allowed"]:
-        return blocked("outsidehours.html", {
+        return templates.TemplateResponse(request, "outsidehours.html", {
             **base,
             "schedule_info": schedule_info,
         })
 
     cs.record_view(video_id)
     request.session["watching"] = video_id
-
-    if toddler:
-        videos, _ = playable_videos(state, cs)
-        return templates.TemplateResponse(request, "toddler_watch.html", {
-            **base,
-            "video": video,
-            "time_info": time_info,
-            "suggestions": pick_suggestions(videos, video),
-            "profile_id": cs.profile_id,
-        })
 
     return templates.TemplateResponse(request, "watch.html", {
         **base,

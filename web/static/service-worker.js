@@ -1,5 +1,5 @@
-const STATIC_CACHE = "brainrotguard-static-v4";
-const RUNTIME_CACHE = "brainrotguard-runtime-v4";
+const STATIC_CACHE = "brainrotguard-static-v5";
+const RUNTIME_CACHE = "brainrotguard-runtime-v5";
 // A navigation that never resolves looks identical to a frozen app: the cached
 // shell paints and nothing else ever happens. Bound it so the origin being
 // unreachable surfaces as an error page instead of an infinite splash screen.
@@ -16,6 +16,7 @@ const STATIC_ASSETS = [
   "/static/thumb-preview.js",
   "/static/csp-compat.js",
   "/static/toddler.css",
+  "/static/toddler-player.js",
 ];
 
 self.addEventListener("install", (event) => {

@@ -3,13 +3,14 @@
 import random
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from web import gate
 from web.cache import build_catalog
 from web.deps import get_child_store
-from web.helpers import (base_ctx, get_category_time_info, get_csrf_token, get_schedule_info,
-                         get_time_limit_info, validate_csrf)
+from web.helpers import (VIDEO_ID_RE, base_ctx, get_category_time_info, get_csrf_token, get_schedule_info,
+                         get_time_limit_info, resolve_video_category, validate_csrf)
+from web.playback import ensure_approved_video
 from web.shared import limiter, templates
 
 router = APIRouter()
@@ -61,17 +62,72 @@ def _locked(request: Request) -> bool:
     return gate.is_toddler_locked(request.session, _profile(request))
 
 
+def time_left_for(state, cs, video: dict) -> tuple[bool, int]:
+    """(may play now, seconds left in the budget that applies to this video, or -1 for no limit)."""
+    wl = state.wl_config
+    schedule = get_schedule_info(store=cs, wl_cfg=wl)
+    if schedule and not schedule["allowed"]:
+        return False, 0
+    cat_info = get_category_time_info(store=cs, wl_cfg=wl)
+    if cat_info:
+        budget = cat_info["categories"].get(resolve_video_category(video, store=cs), {})
+        if budget.get("exceeded"):
+            return False, 0
+        return True, int(budget["remaining_sec"]) if budget.get("limit_min", 0) > 0 else -1
+    time_info = get_time_limit_info(store=cs, wl_cfg=wl)
+    if time_info and time_info["exceeded"]:
+        return False, 0
+    return True, int(time_info["remaining_sec"]) if time_info else -1
+
+
 @router.get("/toddler", response_class=HTMLResponse)
-async def toddler_home(request: Request):
+async def toddler_home(request: Request, v: str = ""):
     profile = _profile(request)
     if not profile or not profile.get("toddler_mode"):
         return RedirectResponse(url="/", status_code=303)
-    videos, asleep = playable_videos(request.app.state, get_child_store(request))
+    cs = get_child_store(request)
+    videos, asleep = playable_videos(request.app.state, cs)
     return templates.TemplateResponse(request, "toddler_home.html", {
         **base_ctx(request),
         "videos": videos[:MAX_TILES],
         "asleep": asleep,
         "gate_open": gate.gate_is_open(request.session),
+        "player_config": {
+            "profileId": cs.profile_id,
+            # A /watch link lands here with ?v=: open that video straight away.
+            "startVideo": v if (v and not asleep and VIDEO_ID_RE.match(v)) else "",
+        },
+    })
+
+
+@router.get("/toddler/play/{video_id}")
+async def toddler_play(request: Request, video_id: str):
+    """Start a video in the toddler player: checks it may play now and makes it the video being watched.
+
+    The player is already loading the video when this is called, so a refusal stops it.
+    """
+    profile = _profile(request)
+    if not profile or not profile.get("toddler_mode") or not VIDEO_ID_RE.match(video_id):
+        return JSONResponse({"ok": False, "reason": "not_found"}, status_code=404)
+    state = request.app.state
+    cs = get_child_store(request)
+    video = await ensure_approved_video(request, cs, video_id)
+    if not video:
+        return JSONResponse({"ok": False, "reason": "not_found"}, status_code=404)
+    allowed, remaining = time_left_for(state, cs, video)
+    if not allowed:
+        return JSONResponse({"ok": False, "reason": "sleep"}, status_code=403)
+    cs.record_view(video_id)
+    request.session["watching"] = video_id      # the heartbeat only counts this video
+    videos, _ = playable_videos(state, cs)
+    return JSONResponse({
+        "ok": True,
+        "video_id": video_id,
+        "remaining_sec": remaining,
+        "suggestions": [
+            {"video_id": s["video_id"], "title": s.get("title", ""), "thumbnail_url": s.get("thumbnail_url") or ""}
+            for s in pick_suggestions(videos, video)
+        ],
     })
 
 
