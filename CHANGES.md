@@ -110,7 +110,7 @@ Signal replaces Telegram for approvals and admin commands.
   - YouTube's own controls are off (`controls=0`, `disablekb=1`, `fs=0`). A layer over the video takes taps: tap to pause, tap to play. It also stops taps reaching YouTube's links. Until a video has played once, taps go to the video itself, because iPad needs the first tap inside the player.
   - Paused or finished: a large play (or replay) button, a scrub bar with a big thumb, a home button, and 4 other videos along the bottom, two from the same channel when there are any.
   - The home button and the tablet's back gesture close the player.
-  - The service worker cache is bumped to v5 so tablets drop the old `toddler.css`, and the new script is pre-cached.
+  - The service worker cache is bumped (now v6) so tablets drop the old `toddler.css`, and the new script is pre-cached.
   - `GET /toddler/play/<id>` checks the video is approved (or from an allowlisted channel) and may play now, sets it as the video being watched, and returns the time left and 4 suggestions. The player starts loading during the tap and stops if the server refuses. The check shared with the regular watch page is in `web/playback.py`.
   - `/watch/<id>` for a locked toddler session redirects to `/toddler?v=<id>`, which opens the player. There was no tap on that page, so the browser may start it muted.
   - Time's up or outside hours: the sleep screen, then home (which shows bedtime). Watch time is reported every 10 seconds of play, on pause, when switching video and on leaving the page, and counts even with no limit set. Reports are held back rather than sent within 8 seconds of the previous one, which the server would ignore. The resume position is shared with the regular watch page.
