@@ -92,7 +92,7 @@ If you skip `config.yaml` entirely, everything falls back to environment variabl
 | `BRG_NOTIFY_BACKEND` | `signal` for approvals by Signal, `none` for no chat bot | `signal` |
 | `BRG_SIGNAL_URL` | signal-cli JSON-RPC daemon | `http://signal-cli:8080` |
 | `BRG_SIGNAL_ACCOUNT` | The bot's Signal number (E.164) | — (no bot) |
-| `BRG_SIGNAL_ADMIN` | Comma list of numbers allowed to approve and run commands | the account |
+| `BRG_SIGNAL_ADMIN` | Comma list of numbers (E.164) or Signal UUIDs (for people who hide their number) allowed to approve and run commands | the account |
 | `BRG_SIGNAL_GROUP_ID` | Approvals group (base64 id) | — (direct messages) |
 | `BRG_SIGNAL_NAME` | Profile name the bot shows in Signal | `ApprovalBot` |
 | `BRG_SIGNAL_POLLS` | `0` to offer choices as reply codes instead of Signal polls | `1` |

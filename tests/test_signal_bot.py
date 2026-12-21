@@ -549,3 +549,81 @@ def test_codes_are_sent_when_the_poll_fails(store):
 def test_polls_can_be_turned_off():
     assert signal_config_from_env({"BRG_SIGNAL_ACCOUNT": ACC})["polls"] is True
     assert signal_config_from_env({"BRG_SIGNAL_ACCOUNT": ACC, "BRG_SIGNAL_POLLS": "0"})["polls"] is False
+
+
+# --- admins listed by Signal UUID (a member who hides their number has no sourceNumber) ---
+
+HIDDEN = "11111111-2222-4333-8444-555555555555"      # fake ACI of an admin who hides their number
+OTHER_UUID = "99999999-8888-4777-8666-555555555555"
+
+
+def uuid_ev(uuid, text, gid=GROUP, account=ACC, **extra):
+    e = in_group(None, text, gid=gid) if gid else dm(None, text)
+    e["envelope"].pop("sourceNumber")
+    e["envelope"].update({"sourceUuid": uuid, "source": uuid})
+    e["envelope"]["dataMessage"].update(extra)
+    e["account"] = account
+    return e
+
+
+def test_config_accepts_uuid_admins():
+    base = {"BRG_SIGNAL_ACCOUNT": ACC}
+    assert signal_config_from_env({**base, "BRG_SIGNAL_ADMIN": f"{ADMIN2}, {HIDDEN}"})["admins"] == [ADMIN2, HIDDEN]
+    assert signal_config_from_env({**base, "BRG_SIGNAL_ADMIN": f"{ADMIN2},{HIDDEN[:-1]}"}) is None
+    assert signal_config_from_env({**base, "BRG_SIGNAL_ADMIN": f"{ADMIN2},bob"}) is None
+    assert signal_config_from_env({**base, "BRG_SIGNAL_ADMIN": " , "}) is None
+
+
+def test_inbound_filter_uuid_admin():
+    admins = [ADMIN2, HIDDEN]
+    got = extract_admin_text(uuid_ev(HIDDEN, "/help"), ACC, admins, GROUP)
+    assert got[:3] == (group_chat(GROUP), HIDDEN, "/help")
+    assert extract_admin_text(uuid_ev(OTHER_UUID, "/help"), ACC, admins, GROUP) is None
+    assert extract_admin_text(uuid_ev(HIDDEN, "/help", gid=OTHER_GROUP), ACC, admins, GROUP) is None
+    # a number admin whose event also carries a UUID that is not listed still matches on the number
+    e = in_group(ADMIN2, "/help"); e["envelope"]["sourceUuid"] = OTHER_UUID
+    assert extract_admin_text(e, ACC, admins, GROUP)[1] == ADMIN2
+
+
+def test_uuid_admin_votes_and_commands_end_to_end(store):
+    async def run():
+        fake = FakeSignal(account=ACC)
+        app = web.Application()
+        app.router.add_post("/api/v1/rpc", fake.rpc)
+        app.router.add_get("/api/v1/events", fake.events)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        port = site._server.sockets[0].getsockname()[1]
+        cfg = {"url": f"http://127.0.0.1:{port}", "account": ACC, "admins": [ADMIN2, HIDDEN], "group": GROUP,
+               "polls": True}
+        bot = SignalBot(cfg, video_store=store)
+        await bot.start()
+        try:
+            for vid in ("aaaaaaaaaaa", "bbbbbbbbbbb"):
+                store.add_video(video_id=vid, title=f"Song {vid[0]}", channel_name="Ch", duration=60, profile_id="kid")
+            await bot.notify_new_request(store.get_video("aaaaaaaaaaa", "kid"), profile_id="kid")
+            poll = next(c for c in reversed(fake.calls) if c["method"] == "sendPollCreate")
+            poll_ts = poll["_ts"]
+
+            def vote(uuid, ts=None):
+                e = uuid_ev(uuid, "", pollVote={"authorNumber": ACC, "targetSentTimestamp": poll_ts,
+                                                "optionIndexes": [0], "voteCount": 1})
+                e["envelope"]["dataMessage"].pop("message")
+                return e
+            await fake.queue.put(vote(OTHER_UUID))                 # not on the list: dropped
+            await asyncio.sleep(0.3)
+            assert store.get_video("aaaaaaaaaaa", "kid")["status"] == "pending"
+            await fake.queue.put(vote(HIDDEN))                     # listed UUID: counts
+            assert await _wait(lambda: store.get_video("aaaaaaaaaaa", "kid")["status"] != "pending")
+            await fake.queue.put(uuid_ev(OTHER_UUID, "/child gate Kid 4"))
+            await asyncio.sleep(0.3)
+            assert store.get_profile("kid")["gate_level"] != 4
+            await fake.queue.put(uuid_ev(HIDDEN, "/child gate Kid 2"))
+            assert await _wait(lambda: store.get_profile("kid")["gate_level"] == 2)
+        finally:
+            await bot.stop()
+            await runner.cleanup()
+
+    asyncio.run(run())
