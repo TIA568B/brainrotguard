@@ -1,10 +1,12 @@
-# Telegram Commands
+# ApprovalBot Commands
 
-Once BrainRotGuard is running, these commands are available in your Telegram chat with the bot.
+ApprovalBot is the Signal account that sends you video requests. Send these commands in the approvals group, or in a direct message to ApprovalBot, from a number listed in `BRG_SIGNAL_ADMIN`.
+
+Signal has no buttons, so every choice comes with a short reply code. Reply with the code, for example `A 12`, to pick that option. Each code works once and expires after a day.
 
 ## Getting Started
 
-**New to BrainRotGuard? Start here.** Run `/setup` in Telegram and the bot walks you through everything — adding children, setting time limits, importing channels, and configuring Shorts. No need to memorize commands; the wizard uses inline buttons for each step.
+**New to BrainRotGuard? Start here.** Send `/setup` and the bot walks you through everything — adding children, setting time limits, importing channels, and configuring Shorts. No need to memorize commands; each step offers reply codes.
 
 | Command | What It Does |
 |---------|-------------|
@@ -18,7 +20,7 @@ Most of the commands below are for quick manual adjustments after initial setup.
 
 ## Approvals
 
-When a child requests a video from a non-allowlisted channel, you get a Telegram notification with Approve/Deny buttons. These commands let you review the queue.
+When a child requests a video from a non-allowlisted channel, you get a Signal message with the thumbnail, title, channel and length, and reply codes to approve or deny it. These commands let you review the queue.
 
 | Command | What It Does |
 |---------|-------------|
@@ -27,18 +29,18 @@ When a child requests a video from a non-allowlisted channel, you get a Telegram
 | `/approved <search>` | Search approved videos by title |
 | `/stats` | Summary: total approved, denied, pending, and views |
 
-### Approval Buttons
+### Approval choices
 
-When a child requests a video, the parent receives a Telegram notification with these buttons:
+Each request lists these choices, each with its reply code:
 
-- **Approve (Edu)** / **Approve (Fun)** — approve the video and tag it as educational or entertainment
-- **Deny** — reject the video
-- **Allow channel (Edu)** / **Allow channel (Fun)** — allowlist the entire channel with a category + approve the video
-- **Block Channel** — blocklist the channel + deny the video
+- **Approve as Educational** (`E 12`) / **Approve as Fun** (`A 12`): approve the video and tag it
+- **Deny** (`D 12`): reject the video
+- **Allow the whole channel as Educational / Fun**: allowlist the channel with that category and approve the video
+- **Block the channel** (`B 12`): blocklist the channel and deny the video
 
-After approval, two buttons remain:
-- **Revoke** — revoke approval (video becomes denied)
-- **Move to Edu** / **Move to Fun** — switch the video's category without revoking
+After you choose, the request message is edited to show the outcome, and two choices remain:
+- **Revoke** (`R 13`): revoke approval (the video becomes denied)
+- **Move to Educational** / **Move to Fun**: switch the video's category without revoking
 
 ## Channel Management
 
@@ -46,7 +48,7 @@ Allowed channels auto-approve all future videos from that channel. Blocked chann
 
 | Command | What It Does |
 |---------|-------------|
-| `/channel` | Browse allowlisted channels with management buttons |
+| `/channel` | Browse allowlisted channels, with reply codes to manage each |
 | `/channel starter` | Browse and import kid-friendly starter channels |
 | `/channel allow @handle [edu\|fun]` | Auto-approve all videos from a channel, optionally tagged as edu or fun |
 | `/channel cat <name> edu\|fun` | Change an existing channel's category |

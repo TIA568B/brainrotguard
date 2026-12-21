@@ -5,10 +5,9 @@ import logging
 from typing import Optional
 from urllib.parse import quote
 
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import ContextTypes
+from bot.ui import Button, Context, Keyboard, Update
 
-from bot.helpers import _md, _answer_bg, _nav_row, _edit_msg, _channel_md_link, MD2
+from bot.helpers import _md, _answer_bg, _nav_row, _edit_msg, _channel_md_link, MD
 from youtube.extractor import format_duration
 
 logger = logging.getLogger(__name__)
@@ -17,7 +16,7 @@ logger = logging.getLogger(__name__)
 class CommandsMixin:
     """General command methods extracted from BrainRotGuardBot."""
 
-    async def _cmd_child(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_child(self, update: Update, context: Context) -> None:
         """Manage child profiles. /child [add|remove|rename|pin]."""
         if not await self._require_admin(update):
             return
@@ -67,7 +66,7 @@ class CommandsMixin:
                 f"  {pin_status} · {self.tr('{videos} videos', videos=stats['approved'])} · "
                 f"{self.tr('{channels} channels', channels=ch_count)}"
             )
-        await update.effective_message.reply_text(_md("\n".join(lines)), parse_mode=MD2)
+        await update.effective_message.reply_text(_md("\n".join(lines)), parse_mode=MD)
 
     async def _child_add(self, update: Update, args: list[str]) -> None:
         """Handle /child add <name> [pin]."""
@@ -97,7 +96,7 @@ class CommandsMixin:
             pin_msg = self.tr(" with PIN") if pin else self.tr(" (no PIN)")
             await update.effective_message.reply_text(
                 _md(self.tr("Created profile: {name}{pin_msg}", name=f"**{name}**", pin_msg=pin_msg)),
-                parse_mode=MD2,
+                parse_mode=MD,
             )
         else:
             await update.effective_message.reply_text(self.tr("Failed to create profile."))
@@ -121,8 +120,8 @@ class CommandsMixin:
             await update.effective_message.reply_text(self.tr("Profile not found: {name}", name=name))
             return
         # Confirmation button
-        keyboard = InlineKeyboardMarkup([[
-            InlineKeyboardButton(
+        keyboard = Keyboard([[
+            Button(
                 self.tr("Delete {name} and all data", name=target["display_name"]),
                 callback_data=f"child_del:{target['id']}",
             ),
@@ -134,7 +133,7 @@ class CommandsMixin:
                     name=target["display_name"],
                 )
             ),
-            parse_mode=MD2,
+            parse_mode=MD,
             reply_markup=keyboard,
         )
 
@@ -157,7 +156,7 @@ class CommandsMixin:
         if self.video_store.update_profile(target["id"], display_name=new_name):
             await update.effective_message.reply_text(
                 _md(self.tr("Renamed: {old} -> **{new}**", old=target["display_name"], new=new_name)),
-                parse_mode=MD2,
+                parse_mode=MD,
             )
         else:
             await update.effective_message.reply_text(self.tr("Failed to rename profile."))
@@ -175,9 +174,9 @@ class CommandsMixin:
             return
         if self.video_store.update_profile(target["id"], pin=new_pin):
             if new_pin:
-                await update.effective_message.reply_text(_md(self.tr("PIN set for **{name}**.", name=target["display_name"])), parse_mode=MD2)
+                await update.effective_message.reply_text(_md(self.tr("PIN set for **{name}**.", name=target["display_name"])), parse_mode=MD)
             else:
-                await update.effective_message.reply_text(_md(self.tr("PIN removed for **{name}**.", name=target["display_name"])), parse_mode=MD2)
+                await update.effective_message.reply_text(_md(self.tr("PIN removed for **{name}**.", name=target["display_name"])), parse_mode=MD)
         else:
             await update.effective_message.reply_text(self.tr("Failed to update PIN."))
 
@@ -209,18 +208,18 @@ class CommandsMixin:
         await update.effective_message.reply_text(
             self.tr("Gate level for {name}: {level}", name=target["display_name"], level=args[-1]))
 
-    async def _cmd_start(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_start(self, update: Update, context: Context) -> None:
         """Send the setup hub."""
         if not await self._require_admin(update):
             return
         await self._send_setup_hub(update)
 
-    async def _cmd_help(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_help(self, update: Update, context: Context) -> None:
         if not await self._require_admin(update):
             return
         from version import __version__
         help_link = self.tr("[Full command reference]({url})\n",
-                            url="https://github.com/TIA568B/brainrotguard/blob/main/docs/telegram-commands.md")
+                            url="https://github.com/TIA568B/brainrotguard/blob/main/docs/bot-commands.md")
         await update.effective_message.reply_text(_md(
             self.tr(
                 "**{app_name} v{version}**\n\n"
@@ -265,9 +264,9 @@ class CommandsMixin:
                 version=__version__,
             )
             + help_link
-        ), parse_mode=MD2, disable_web_page_preview=True)
+        ), parse_mode=MD, disable_web_page_preview=True)
 
-    async def _cmd_shorts(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_shorts(self, update: Update, context: Context) -> None:
         """Toggle Shorts display on/off or show status."""
         if not await self._require_admin(update):
             return
@@ -291,7 +290,7 @@ class CommandsMixin:
                             "- Shorts still count toward category time budgets (edu/fun)\n"
                             "- Shorts hidden from search results remain hidden"
                         )
-                    ), parse_mode=MD2)
+                    ), parse_mode=MD)
                 else:
                     await update.effective_message.reply_text(_md(
                         f"**{self.tr('Shorts disabled{ctx}', ctx=ctx)}**\n\n"
@@ -302,7 +301,7 @@ class CommandsMixin:
                             "- Approved Shorts stay approved and come back if you turn Shorts on again\n"
                             "- Use `/shorts on` to re-enable anytime"
                         )
-                    ), parse_mode=MD2)
+                    ), parse_mode=MD)
             else:
                 db_val = cs.get_setting("shorts_enabled", "")
                 if db_val:
@@ -319,7 +318,7 @@ class CommandsMixin:
                             "They count toward edu/fun time budgets like regular videos.\n\n"
                             "`/shorts off` — hide Shorts everywhere"
                         )
-                    ), parse_mode=MD2)
+                    ), parse_mode=MD)
                 else:
                     await update.effective_message.reply_text(_md(
                         f"**{self.tr('Shorts: disabled{ctx}', ctx=ctx)}**\n\n"
@@ -328,11 +327,11 @@ class CommandsMixin:
                             "No Shorts are fetched from channels.\n\n"
                             "`/shorts on` — show Shorts in a dedicated row"
                         )
-                    ), parse_mode=MD2)
+                    ), parse_mode=MD)
 
         await self._with_child_context(update, context, _inner)
 
-    async def _cmd_autoload(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_autoload(self, update: Update, context: Context) -> None:
         """Toggle autoload (infinite scroll) on/off or show status."""
         if not await self._require_admin(update):
             return
@@ -352,7 +351,7 @@ class CommandsMixin:
                             "- Filtering by channel or category may take a moment to load\n"
                             "- Use `/autoload off` to switch back to Show More mode"
                         )
-                    ), parse_mode=MD2)
+                    ), parse_mode=MD)
                 else:
                     await update.effective_message.reply_text(_md(
                         f"**{self.tr('Autoload disabled{ctx}', ctx=ctx)}**\n\n"
@@ -362,7 +361,7 @@ class CommandsMixin:
                             "- Channel and category filters work instantly\n"
                             "- Use `/autoload on` to re-enable scroll loading"
                         )
-                    ), parse_mode=MD2)
+                    ), parse_mode=MD)
             else:
                 db_val = cs.get_setting("autoload_enabled", "")
                 current = db_val.lower() == "true" if db_val else False
@@ -374,7 +373,7 @@ class CommandsMixin:
                             "Channel and category filters may take a moment to load.\n\n"
                             "`/autoload off` — switch to Show More mode"
                         )
-                    ), parse_mode=MD2)
+                    ), parse_mode=MD)
                 else:
                     await update.effective_message.reply_text(_md(
                         f"**{self.tr('Autoload: disabled{ctx}', ctx=ctx)}**\n\n"
@@ -383,11 +382,11 @@ class CommandsMixin:
                             "respond instantly.\n\n"
                             "`/autoload on` — enable scroll loading"
                         )
-                    ), parse_mode=MD2)
+                    ), parse_mode=MD)
 
         await self._with_child_context(update, context, _inner)
 
-    async def _cmd_searchmode(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_searchmode(self, update: Update, context: Context) -> None:
         """Turn child search on/off for a profile, or show status."""
         if not await self._require_admin(update):
             return
@@ -425,14 +424,14 @@ class CommandsMixin:
                     "The child can search YouTube and request videos for your approval.\n\n"
                     "`/searchmode off` — hide search, allowlist-only browsing"
                 )
-            await update.effective_message.reply_text(_md(f"**{title}**\n\n{body}"), parse_mode=MD2)
+            await update.effective_message.reply_text(_md(f"**{title}**\n\n{body}"), parse_mode=MD)
 
         await self._with_child_context(update, context, _inner)
 
     _PENDING_PAGE_SIZE = 5
 
 
-    async def _cmd_pending(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_pending(self, update: Update, context: Context) -> None:
         if not self._check_admin(update):
             return
 
@@ -442,11 +441,11 @@ class CommandsMixin:
                 await update.effective_message.reply_text(self.tr("No pending requests. Videos requested from the web app will appear here."))
                 return
             text, keyboard = self._render_pending_page(pending, 0, profile_id=profile["id"])
-            await update.effective_message.reply_text(text, parse_mode=MD2, reply_markup=keyboard)
+            await update.effective_message.reply_text(text, parse_mode=MD, reply_markup=keyboard)
 
         await self._with_child_context(update, context, _inner)
 
-    def _render_pending_page(self, pending: list, page: int, profile_id: str = "default") -> tuple[str, InlineKeyboardMarkup]:
+    def _render_pending_page(self, pending: list, page: int, profile_id: str = "default") -> tuple[str, Keyboard]:
         """Render a page of the pending list with resend buttons."""
         total = len(pending)
         ps = self._PENDING_PAGE_SIZE
@@ -467,7 +466,7 @@ class CommandsMixin:
             lines.append(f"\u2022 {v['title']}")
             lines.append(f"  _{ch} \u00b7 {duration}_")
             lines.append("")
-            buttons.append([InlineKeyboardButton(
+            buttons.append([Button(
                 self.tr("Resend: {title}", title=v["title"][:30]), callback_data=f"resend:{profile_id}:{v['video_id']}",
             )])
 
@@ -475,7 +474,7 @@ class CommandsMixin:
                        back_label=self.tr("Back"), next_label=self.tr("Next"))
         if nav:
             buttons.append(nav)
-        return _md("\n".join(lines)), InlineKeyboardMarkup(buttons)
+        return _md("\n".join(lines)), Keyboard(buttons)
 
     async def _cb_pending_page(self, query, profile_id: str, page: int) -> None:
         """Handle pending list pagination."""
@@ -491,7 +490,7 @@ class CommandsMixin:
     _APPROVED_PAGE_SIZE = 10
 
 
-    async def _cmd_approved(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_approved(self, update: Update, context: Context) -> None:
         if not self._check_admin(update):
             return
 
@@ -505,7 +504,7 @@ class CommandsMixin:
                     return
                 text, keyboard = self._render_approved_page(results, len(results), 0, search=query_str, store=cs, profile_id=pid)
                 await update.effective_message.reply_text(
-                    text, parse_mode=MD2, reply_markup=keyboard, disable_web_page_preview=True,
+                    text, parse_mode=MD, reply_markup=keyboard, disable_web_page_preview=True,
                 )
                 return
             page_items, total = cs.get_approved_page(0, self._APPROVED_PAGE_SIZE)
@@ -514,12 +513,12 @@ class CommandsMixin:
                 return
             text, keyboard = self._render_approved_page(page_items, total, 0, store=cs, profile_id=pid)
             await update.effective_message.reply_text(
-                text, parse_mode=MD2, reply_markup=keyboard, disable_web_page_preview=True,
+                text, parse_mode=MD, reply_markup=keyboard, disable_web_page_preview=True,
             )
 
         await self._with_child_context(update, context, _inner)
 
-    def _render_approved_page(self, page_items: list, total: int, page: int, search: str = "", store=None, profile_id: str = "default") -> tuple[str, InlineKeyboardMarkup | None]:
+    def _render_approved_page(self, page_items: list, total: int, page: int, search: str = "", store=None, profile_id: str = "default") -> tuple[str, Keyboard | None]:
         """Render a page of the approved list."""
         s = store or self.video_store
         ps = self._APPROVED_PAGE_SIZE
@@ -558,7 +557,7 @@ class CommandsMixin:
 
         nav = _nav_row(page, total, ps, f"approved_page:{profile_id}",
                        back_label=self.tr("Back"), next_label=self.tr("Next"))
-        keyboard = InlineKeyboardMarkup([nav]) if nav else None
+        keyboard = Keyboard([nav]) if nav else None
         return _md("\n".join(lines)), keyboard
 
     async def _cb_approved_page(self, query, profile_id: str, page: int) -> None:
@@ -573,7 +572,7 @@ class CommandsMixin:
         await _edit_msg(query, text, keyboard, disable_preview=True)
 
 
-    async def _cmd_revoke(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_revoke(self, update: Update, context: Context) -> None:
         if not self._check_admin(update):
             return
         # Extract video_id from /revoke_VIDEOID (hyphens encoded as underscores)
@@ -604,12 +603,12 @@ class CommandsMixin:
         cs = self._child_store(found_profile["id"])
         cs.update_status(video_id, "denied")
         await update.effective_message.reply_text(
-            _md(self.tr("Approval removed: {title}\nThe video is no longer watchable.", title=video["title"])), parse_mode=MD2,
+            _md(self.tr("Approval removed: {title}\nThe video is no longer watchable.", title=video["title"])), parse_mode=MD,
         )
 
     # --- /watch command ---
 
-    async def _cmd_stats(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_stats(self, update: Update, context: Context) -> None:
         if not self._check_admin(update):
             return
 
@@ -623,11 +622,11 @@ class CommandsMixin:
                 f"**{self.tr('Approved: {count}', count=stats['approved'])}**\n"
                 f"**{self.tr('Denied: {count}', count=stats['denied'])}**\n"
                 f"**{self.tr('Total views: {count}', count=stats['total_views'])}**"
-            ), parse_mode=MD2)
+            ), parse_mode=MD)
 
         await self._with_child_context(update, context, _inner)
 
-    async def _cmd_changelog(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_changelog(self, update: Update, context: Context) -> None:
         if not await self._require_admin(update):
             return
         import os

@@ -457,7 +457,7 @@ class VideoStore:
             return self._get_video_unlocked(video_id, profile_id)
 
     def find_video_fuzzy(self, encoded_id: str, profile_id: str = "default") -> Optional[dict]:
-        """Find a video where hyphens were encoded as underscores (Telegram command compat)."""
+        """Find a video where hyphens were encoded as underscores (old /revoke_ command links)."""
         with self._lock:
             cursor = self.conn.execute(
                 "SELECT * FROM videos WHERE REPLACE(video_id, '-', '_') = ? AND profile_id = ?",

@@ -224,6 +224,17 @@ The user's commit 62761ae (one player for the whole visit) replaces the `/toddle
 
 ## `/update` from chat
 
-- `/update` (admins only, Signal and Telegram) queues `prod/update.sh` on the host and sends the result to the admin chat when it finishes: ok, stopped by the scan gate, rolled back, or failed, with the last log lines. `bot/prod_update.py`.
+- `/update` (admins only) queues `prod/update.sh` on the host and sends the result to the admin chat when it finishes: ok, stopped by the scan gate, rolled back, or failed, with the last log lines. `bot/prod_update.py`.
 - The container only drops a request file in `prod/requests` (mounted at `/app/requests`, `BRG_UPDATE_DIR`). `prod/update_runner.sh`, run every minute on the host, runs the update. One at a time; logs in `prod/logs`.
 - Setup: `PROD_RUNBOOK.md`, "Update from chat". Tests: `tests/test_prod_update.py`.
+
+## Signal only, ApprovalBot, friendlier messages
+
+- **Telegram removed.** Signal is the only chat backend (`BRG_NOTIFY_BACKEND=signal` or `none`). `python-telegram-bot` and `telegramify-markdown` are no longer dependencies. The handlers build plain `Button`/`Keyboard` objects (`bot/ui.py`); the shared code moved from `bot/telegram_bot.py` to `bot/core.py`. A `telegram:` section in `config.yaml` is ignored with a warning; `BRG_BOT_TOKEN`, `BRG_ADMIN_CHAT_ID` and `BRG_TELEGRAM_API_URL` are ignored.
+- **ApprovalBot.** At startup the bot sets its Signal profile name (`BRG_SIGNAL_NAME`, default `ApprovalBot`) so chats stop showing "Unknown". It is set again only when the name changes.
+- **Requests look like a card.** The video thumbnail is attached as a picture, the title is bold, channel and length share one line, and the link appears once. The heading is "Mia wants to watch" (or "New video request" with one child).
+- **Text styles.** The bot's light markdown (`**bold**`, `_italic_`, `` `code` ``, links) becomes Signal bold/italic/monospace (`bot/textfmt.py`); titles with `*` or `_` come through unchanged.
+- **The request is edited, not repeated.** Choosing an option edits the original message to show the outcome ("Approved as Fun") and the next choices (Revoke, Move to Educational), plus a short confirmation naming the video. Signal allows edits for 24 hours and 10 times; after that a new message is sent.
+- **Reply codes** are listed as "Reply with a code:", one per line, with the code in bold.
+- **Wording.** "Edu" is "Educational" everywhere, and "Entertainment" is "Fun", so each category has one name. Buttons read "Approve as Educational", "Allow the whole channel as Fun", "Block the channel". Status lines are sentence case instead of capitals ("Denied, and the channel is blocked").
+- Docs: `docs/telegram-commands.md` is now `docs/bot-commands.md` (the `/help` link follows). Tests: `tests/test_signal_bot.py`, `tests/test_approval_buttons.py`, `tests/test_config.py`.

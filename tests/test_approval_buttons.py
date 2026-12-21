@@ -3,7 +3,7 @@
 import asyncio
 import re
 
-from bot.telegram_bot import BrainRotGuardBot
+from bot.core import BrainRotGuardBot
 from config import AppConfig, Config
 from data.video_store import VideoStore
 
@@ -40,7 +40,7 @@ class _SendBot:
 def _make_bot(tmp_path):
     store = VideoStore(str(tmp_path / "videos.db"))
     store.create_profile("default", "Default")
-    bot = BrainRotGuardBot(bot_token="token", admin_chat_id="-100123456", video_store=store,
+    bot = BrainRotGuardBot(admin_chat_id="-100123456", video_store=store,
                            config=Config(app=AppConfig(locale="en")))
     return bot, store
 
@@ -70,8 +70,9 @@ def test_request_buttons_are_plain_text(tmp_path):
                                      "duration": 60, "thumbnail_url": None}, profile_id="default"))
 
         labels = _labels(sender.calls[0]["reply_markup"])
-        assert labels == ["Watch on YouTube", "Auto-approve", "Approve Edu", "Approve Fun", "Deny",
-                          "Allow channel (Edu)", "Allow channel (Fun)", "Block Channel"]
+        assert labels == ["Watch on YouTube", "Approve, as for Kid Two", "Approve as Educational", "Approve as Fun",
+                          "Deny", "Allow the whole channel as Educational", "Allow the whole channel as Fun",
+                          "Block the channel"]
         assert not [l for l in labels if _DECORATION.search(l)]
     finally:
         store.close()
@@ -86,8 +87,8 @@ def test_approve_leaves_revoke_and_move(tmp_path):
         assert _labels(q.markups[-1]) == ["Revoke", "Move to Fun"]
 
         _run(bot._cb_video_action(q, "setcat_fun", "default", VID))
-        assert _labels(q.markups[-1]) == ["Revoke", "Move to Edu"]
-        assert q.answers[-1] == "Moved to Entertainment"
+        assert _labels(q.markups[-1]) == ["Revoke", "Move to Educational"]
+        assert q.answers[-1] == "Moved to Fun"
         assert store.get_video(VID, "default")["category"] == "fun"
     finally:
         store.close()
@@ -99,7 +100,7 @@ def test_channel_allow_counts_as_approved(tmp_path):
         store.add_video(VID, "Title", "Channel", profile_id="default")
         q = _Query()
         _run(bot._cb_video_action(q, "allowchan_fun", "default", VID))
-        assert _labels(q.markups[-1]) == ["Revoke", "Move to Edu"]
+        assert _labels(q.markups[-1]) == ["Revoke", "Move to Educational"]
     finally:
         store.close()
 

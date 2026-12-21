@@ -34,9 +34,6 @@ web:
   port: 8080
   pin: "4321"
   poll_interval: 2000
-telegram:
-  bot_token: "fake:token123"
-  admin_chat_id: "99999"
 youtube:
   search_max_results: 10
   ydl_timeout: 15

@@ -1,8 +1,11 @@
 """Signal backend for parent approvals and admin commands, via signal-cli's JSON-RPC HTTP daemon.
 
-The Telegram bot's handlers are reused unchanged: this module gives them the small part of the
-python-telegram-bot surface they use (reply_text, send_message, callback queries, edits) and maps
-it onto Signal text messages.
+The handlers in bot/core.py and its mixins call a small chat surface (reply_text, send_message,
+send_photo, button presses, edits); this module maps it onto Signal messages:
+- The bot's light markdown becomes Signal text styles (bold, italic, monospace); see bot/textfmt.py.
+- A photo is sent as an image attachment with the text as its caption.
+- An edit of a message the bot sent is a Signal edit of that message (within 24 hours, at most
+  10 times); otherwise a new message is sent.
 
 - Inline buttons become numbered reply codes: "A 12" approves request #12, "D 12" denies, "12 4"
   presses button 4 of message #12. Codes are single use and expire.
@@ -15,10 +18,12 @@ it onto Signal text messages.
 
 Env: BRG_SIGNAL_URL (default http://signal-cli:8080), BRG_SIGNAL_ACCOUNT (E.164 number of the
 signal-cli account), BRG_SIGNAL_ADMIN (comma list of E.164 admin numbers; defaults to the account),
-BRG_SIGNAL_GROUP_ID (optional base64 group id: approvals go there; set by prod/signal_make_group.sh).
+BRG_SIGNAL_GROUP_ID (optional base64 group id: approvals go there; set by prod/signal_make_group.sh),
+BRG_SIGNAL_NAME (the profile name people see; default ApprovalBot, empty to leave the profile alone).
 """
 
 import asyncio
+import base64
 import collections
 import itertools
 import json
@@ -30,9 +35,10 @@ from types import SimpleNamespace
 from typing import Optional
 
 import httpx
-from telegram import InlineKeyboardMarkup
+from bot.textfmt import clip, render
+from bot.ui import MARKDOWN, Keyboard
 
-from bot.telegram_bot import BrainRotGuardBot
+from bot.core import BrainRotGuardBot
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +49,10 @@ MAX_TEXT_OUT = 6000
 MAX_AGE_S = 600            # older envelopes (e.g. SSE replays after a restart) are ignored
 RATE_PER_MIN = 20
 CODE_TTL_S = 86400
+EDIT_WINDOW_S = 23 * 3600   # Signal accepts edits for 24 hours
+MAX_EDITS = 10             # and at most 10 edits of one message
+MAX_PHOTO_BYTES = 2_000_000
+DEFAULT_PROFILE_NAME = "ApprovalBot"
 MAX_CODES = 300
 _ALIASES = {"approve_fun": "A", "approve": "A", "approve_edu": "E", "deny": "D",
             "revoke": "R", "blockchan": "B", "autoapprove": "Y"}
@@ -75,7 +85,8 @@ def signal_config_from_env(env=os.environ) -> Optional[dict]:
     if group and not GROUP_ID.match(group):
         logger.warning("BRG_SIGNAL_GROUP_ID is not a base64 group id: Signal backend disabled")
         return None
-    return {"url": url, "account": account, "admins": admins, "group": group}
+    name = env.get("BRG_SIGNAL_NAME", DEFAULT_PROFILE_NAME).strip()[:26]
+    return {"url": url, "account": account, "admins": admins, "group": group, "name": name}
 
 
 def group_chat(group_id: str) -> str:
@@ -87,43 +98,8 @@ def group_chat(group_id: str) -> str:
 # Text rendering
 # ---------------------------------------------------------------------------
 
-def _find_unescaped(text: str, ch: str, start: int) -> int:
-    i = start
-    while i < len(text):
-        if text[i] == "\\":
-            i += 2
-            continue
-        if text[i] == ch:
-            return i
-        i += 1
-    return -1
-
-
-def md2_to_plain(text: str) -> str:
-    """Telegram MarkdownV2 -> plain text: drop formatting marks, keep escaped literals, show links."""
-    out, i, n = [], 0, len(text)
-    while i < n:
-        c = text[i]
-        if c == "\\" and i + 1 < n:
-            out.append(text[i + 1])
-            i += 2
-            continue
-        if c in "*_~`|":
-            i += 1
-            continue
-        if c == "[":
-            j = _find_unescaped(text, "]", i + 1)
-            if j != -1 and j + 1 < n and text[j + 1] == "(":
-                k = _find_unescaped(text, ")", j + 2)
-                if k != -1:
-                    label = md2_to_plain(text[i + 1:j])
-                    url = re.sub(r"\\(.)", r"\1", text[j + 2:k])
-                    out.append(label if label == url else f"{label}: {url}")
-                    i = k + 1
-                    continue
-        out.append(c)
-        i += 1
-    return "".join(out)
+def _u16(text: str) -> int:
+    return len(text.encode("utf-16-le")) // 2
 
 
 class ReplyCodes:
@@ -134,30 +110,42 @@ class ReplyCodes:
         self._refs: "collections.OrderedDict[int, dict]" = collections.OrderedDict()
         self._seq = itertools.count(1)
 
-    def register(self, chat: str, markup) -> tuple[int, str]:
-        """Return (ref, text block). ref is 0 when the markup has no actionable button."""
+    def register(self, chat: str, markup, body: str = "") -> tuple[int, str, list[str]]:
+        """Return (ref, text block, styles within the block). ref is 0 when no button is actionable.
+
+        Link buttons whose URL is already in body are left out."""
         actions, links = [], []
         for row in getattr(markup, "inline_keyboard", ()) or ():
             for b in row:
                 if getattr(b, "url", None):
-                    links.append(f"{b.text.strip()}: {b.url}")
+                    if b.url not in body:
+                        links.append(f"{b.text.strip()}: {b.url}")
                 elif b.callback_data and b.callback_data != "noop" and b.text.strip():
                     actions.append((b.text.strip(), b.callback_data))
         if not actions:
-            return 0, "\n".join(links)
+            return 0, "\n".join(links), []
         ref = next(self._seq)
-        self._refs[ref] = {"chat": chat, "actions": actions, "t": time.time()}
+        self._refs[ref] = {"chat": chat, "actions": actions, "t": time.time(), "ts": 0}
         while len(self._refs) > self.max_refs:
             self._refs.popitem(last=False)
-        used, lines = set(), [f"#{ref} reply with:"]
+        lines = links + ([""] if links else []) + ["Reply with a code:"]
+        styles, used = [], set()
         for idx, (label, data) in enumerate(actions, 1):
             letter = _ALIASES.get(data.split(":", 1)[0])
             if letter and letter not in used:
                 used.add(letter)
-                lines.append(f"  {letter} {ref} = {label}")
+                code = f"{letter} {ref}"
             else:
-                lines.append(f"  {ref} {idx} = {label}")
-        return ref, "\n".join(links + lines)
+                code = f"{ref} {idx}"
+            start = _u16("\n".join(lines) + "\n")
+            lines.append(f"{code}   {label}")
+            styles.append(f"{start}:{_u16(code)}:BOLD")
+        return ref, "\n".join(lines), styles
+
+    def set_message(self, ref: int, ts: int) -> None:
+        """Remember which sent message (its Signal timestamp) carries the codes of ref."""
+        if ref in self._refs:
+            self._refs[ref]["ts"] = ts
 
     @staticmethod
     def looks_like_code(text: str) -> bool:
@@ -165,17 +153,21 @@ class ReplyCodes:
 
     def resolve(self, chat: str, text: str) -> Optional[str]:
         """callback_data for a reply code, or None. A used or expired code is gone."""
+        return self.resolve_with_ts(chat, text)[0]
+
+    def resolve_with_ts(self, chat: str, text: str) -> tuple[Optional[str], int]:
+        """(callback_data or None, timestamp of the message that showed the code, 0 if unknown)."""
         m = _CODE_LETTER.match(text)
         n = _CODE_NUM.match(text) if not m else None
         if not (m or n):
-            return None
+            return None, 0
         ref = int((m or n).group(2) if m else n.group(1))
         rec = self._refs.get(ref)
         if not rec or rec["chat"] != chat:
-            return None
+            return None, 0
         if time.time() - rec["t"] > self.ttl:
             del self._refs[ref]
-            return None
+            return None, 0
         data = None
         if m:
             letter = m.group(1).upper()
@@ -189,7 +181,7 @@ class ReplyCodes:
                 data = rec["actions"][idx - 1][1]
         if data is not None:
             del self._refs[ref]      # single use
-        return data
+        return data, rec.get("ts", 0)
 
 
 # ---------------------------------------------------------------------------
@@ -279,7 +271,7 @@ class InboundGuard:
 
 
 # ---------------------------------------------------------------------------
-# JSON-RPC transport and the python-telegram-bot shaped adapter
+# JSON-RPC transport and the chat surface the handlers use
 # ---------------------------------------------------------------------------
 
 class SignalTransport:
@@ -287,6 +279,7 @@ class SignalTransport:
         self.url, self.account = url, account
         self.client = client or httpx.AsyncClient(timeout=httpx.Timeout(20.0, read=None))
         self.codes = ReplyCodes()
+        self._sent: "collections.OrderedDict[int, dict]" = collections.OrderedDict()  # ts -> sent message
         self._ids = itertools.count(1)
         self._msg_ids = itertools.count(1)
 
@@ -300,17 +293,55 @@ class SignalTransport:
             raise RuntimeError(f"signal-cli {method} error {data['error'].get('code')}")
         return data.get("result") or {}
 
-    async def send(self, chat: str, text: str, parse_mode=None, reply_markup=None) -> "SigMessage":
-        body = md2_to_plain(text or "") if parse_mode == "MarkdownV2" else (text or "")
-        if isinstance(reply_markup, InlineKeyboardMarkup):
-            _ref, block = self.codes.register(chat, reply_markup)
-            if block:
-                body = f"{body}\n\n{block}" if body else block
-        body = body[:MAX_TEXT_OUT]
-        if body.strip():
+    async def send(self, chat: str, text: str, parse_mode=None, reply_markup=None,
+                   attachment: Optional[str] = None, edit_ts: int = 0) -> "SigMessage":
+        """Send (or, with edit_ts, edit) a message. attachment is a data: URI."""
+        if parse_mode == MARKDOWN:
+            body, styles = render(text or "")
+        else:
+            body, styles = text or "", []
+        if isinstance(reply_markup, Keyboard):
+            ref, block, block_styles = self.codes.register(chat, reply_markup, body)
+        else:
+            ref, block, block_styles = 0, "", []
+        if block:
+            offset = _u16(body + "\n\n") if body else 0
+            body = f"{body}\n\n{block}" if body else block
+            for st in block_styles:
+                start, length, name = st.split(":")
+                styles.append(f"{int(start) + offset}:{length}:{name}")
+        body, styles = clip(body, styles, MAX_TEXT_OUT)
+        sent = self._sent.get(edit_ts) if edit_ts else None
+        if sent and (sent["chat"] != chat or sent["edits"] >= MAX_EDITS
+                     or time.time() - sent["t"] > EDIT_WINDOW_S):
+            sent = None
+        ts = 0
+        if body.strip() or attachment:
             target = {"groupId": chat[6:]} if chat.startswith("group:") else {"recipient": [chat]}
-            await self.rpc("send", {**target, "message": body})
-        return SigMessage(self, chat, body, next(self._msg_ids))
+            params = {**target, "message": body}
+            if styles:
+                params["textStyle"] = styles
+            if attachment and not sent:
+                params["attachments"] = [attachment]
+            if sent:
+                params["editTimestamp"] = edit_ts
+            result = await self.rpc("send", params)
+            ts = edit_ts if sent else int(result.get("timestamp") or 0)
+            if sent:
+                sent["edits"] += 1
+                sent["text"], sent["mode"] = text or "", parse_mode
+            elif ts:
+                self._sent[ts] = {"chat": chat, "t": time.time(), "edits": 0, "text": text or "", "mode": parse_mode}
+                while len(self._sent) > MAX_CODES:
+                    self._sent.popitem(last=False)
+            if ref and ts:
+                self.codes.set_message(ref, ts)
+        return SigMessage(self, chat, body, next(self._msg_ids), timestamp=ts)
+
+    def original_text(self, ts: int) -> Optional[tuple[str, Optional[str]]]:
+        """(text, parse_mode) of a message the bot sent, without its reply codes; None if unknown."""
+        rec = self._sent.get(ts) if ts else None
+        return (rec["text"], rec["mode"]) if rec else None
 
     async def events(self, last_id: list):
         """Yield parsed SSE events forever-ish; last_id[0] keeps the resume point."""
@@ -338,36 +369,51 @@ class SignalTransport:
 
 class SigMessage:
     def __init__(self, transport: SignalTransport, chat: str, text: str = "", message_id: int = 0,
-                 sender: str = ""):
+                 sender: str = "", timestamp: int = 0):
         self._t, self.chat_id, self.text, self.message_id = transport, chat, text, message_id
         self.chat = SimpleNamespace(id=chat)
         self.sender = sender or chat
+        self.timestamp = timestamp      # Signal timestamp of a message the bot sent (0: not one)
 
     async def reply_text(self, text: str = "", parse_mode=None, reply_markup=None, **_kw):
         return await self._t.send(self.chat_id, text, parse_mode, reply_markup)
 
 
 class SigQuery:
-    def __init__(self, transport: SignalTransport, data: str, message: SigMessage):
-        self._t, self.data, self.message = transport, data, message
+    """A reply code standing in for a button press on the message with Signal timestamp target_ts."""
+
+    def __init__(self, transport: SignalTransport, data: str, message: SigMessage, target_ts: int = 0):
+        self._t, self.data, self.message, self.target_ts = transport, data, message, target_ts
+        self._text = ""         # last text this query put on the message, for markup-only edits
+        self._mode = None
 
     async def answer(self, text=None, **_kw):
         if text:
             await self._t.send(self.message.chat_id, text)
 
     async def edit_message_text(self, text: str = "", parse_mode=None, reply_markup=None, **_kw):
-        return await self._t.send(self.message.chat_id, text, parse_mode, reply_markup)
+        self._text, self._mode = text, parse_mode
+        msg = await self._t.send(self.message.chat_id, text, parse_mode, reply_markup, edit_ts=self.target_ts)
+        self.target_ts = msg.timestamp or self.target_ts
+        return msg
 
     async def edit_message_caption(self, caption: str = "", parse_mode=None, reply_markup=None, **_kw):
-        return await self._t.send(self.message.chat_id, caption, parse_mode, reply_markup)
+        return await self.edit_message_text(caption, parse_mode, reply_markup)
 
     async def edit_message_reply_markup(self, reply_markup=None, **_kw):
-        if reply_markup is not None:
-            return await self._t.send(self.message.chat_id, "", None, reply_markup)
+        """New buttons for the message. Signal edits replace the whole text, so the original text
+        is kept when it is known, and the new codes are sent on their own otherwise."""
+        if reply_markup is None:
+            return None
+        original = self._t.original_text(self.target_ts)
+        if self._text or original is not None:
+            text, mode = (self._text, self._mode) if self._text else original
+            return await self.edit_message_text(text, mode, reply_markup)
+        return await self._t.send(self.message.chat_id, "", None, reply_markup)
 
 
 class SigBotAPI:
-    """Stands in for telegram.Bot: only the calls the handlers make."""
+    """The bot calls the handlers make: send_message and send_photo."""
 
     def __init__(self, transport: SignalTransport):
         self._t = transport
@@ -376,8 +422,14 @@ class SigBotAPI:
         return await self._t.send(str(chat_id), text, parse_mode, reply_markup)
 
     async def send_photo(self, chat_id, photo=None, caption: str = "", parse_mode=None, reply_markup=None, **_kw):
-        # shortcut: thumbnails are not attached (the YouTube link is in the text), add attachments if wanted
-        return await self._t.send(str(chat_id), caption, parse_mode, reply_markup)
+        """Send the picture as an attachment with the caption as its text (JPEG bytes or a file object)."""
+        data = photo.getvalue() if hasattr(photo, "getvalue") else photo
+        attachment = None
+        if isinstance(data, (bytes, bytearray)) and 0 < len(data) <= MAX_PHOTO_BYTES:
+            kind = "png" if bytes(data[:8]) == b"\x89PNG\r\n\x1a\n" else "jpeg"
+            attachment = (f"data:image/{kind};filename=thumbnail.{'png' if kind == 'png' else 'jpg'};base64,"
+                          + base64.b64encode(bytes(data)).decode("ascii"))
+        return await self._t.send(str(chat_id), caption, parse_mode, reply_markup, attachment=attachment)
 
 
 def _update(message: SigMessage, query: Optional[SigQuery] = None):
@@ -387,15 +439,16 @@ def _update(message: SigMessage, query: Optional[SigQuery] = None):
 
 
 class SignalBot(BrainRotGuardBot):
-    """Same commands and approval flow as the Telegram bot, over Signal."""
+    """The approval bot over Signal: the commands and approval flow of bot/core.py."""
 
     def __init__(self, signal_cfg: dict, video_store, config=None, starter_channels_path=None,
                  client: Optional[httpx.AsyncClient] = None):
         self.signal_group = signal_cfg.get("group", "")
         target = group_chat(self.signal_group) if self.signal_group else signal_cfg["admins"][0]
-        super().__init__(bot_token="", admin_chat_id=target, video_store=video_store,
+        super().__init__(admin_chat_id=target, video_store=video_store,
                          config=config, starter_channels_path=starter_channels_path)
         self.signal_admins = list(signal_cfg["admins"])
+        self.profile_name = signal_cfg.get("name", DEFAULT_PROFILE_NAME)
         self.transport = SignalTransport(signal_cfg["url"], signal_cfg["account"], client=client)
         self.guard = InboundGuard()
         self._task = None
@@ -411,12 +464,26 @@ class SignalBot(BrainRotGuardBot):
         self._app = SimpleNamespace(bot=SigBotAPI(self.transport))
         self._task = asyncio.create_task(self._event_loop())
         logger.info("Signal bot started (%d admin number(s))", len(self.signal_admins))
+        await self._set_profile_name()
         try:
             await self._send_setup_hub_if_first_run()
         except Exception as e:
             logger.warning("Signal first-run message failed: %s", type(e).__name__)
         self._update_check_task = asyncio.create_task(self._version_check_loop())
         self._start_update_result_loop()
+
+    async def _set_profile_name(self) -> None:
+        """Give the Signal account a profile name, so chats show it instead of "Unknown"."""
+        name = self.profile_name
+        if not name or self.video_store.get_setting("signal_profile_name") == name:
+            return
+        try:
+            await self.transport.rpc("updateProfile", {"givenName": name, "familyName": "",
+                                                       "about": "Approves videos for the kids' tablet"})
+            self.video_store.set_setting("signal_profile_name", name)
+            logger.info("Signal profile name set")
+        except Exception as e:
+            logger.warning("Signal profile name not set: %s", type(e).__name__)
 
     async def stop(self) -> None:
         for task in (self._task, self._update_check_task, self._update_result_task):
@@ -466,11 +533,11 @@ class SignalBot(BrainRotGuardBot):
                 await msg.reply_text(self.tr("Unknown command. Send /help"))
             return
         if ReplyCodes.looks_like_code(text):
-            data = self.transport.codes.resolve(chat, text)
+            data, target_ts = self.transport.codes.resolve_with_ts(chat, text)
             if data is None:
                 await msg.reply_text("That code is used, expired or unknown. Send /pending for a fresh list.")
                 return
-            query = SigQuery(self.transport, data, msg)
+            query = SigQuery(self.transport, data, msg, target_ts)
             await self._handle_callback(_update(msg, query), ctx)
             return
         if chat in self._pending_wizard:

@@ -1,22 +1,19 @@
-"""BrainRotGuard Telegram Bot - parent approval for YouTube videos."""
+"""ApprovalBot core: parent approval for YouTube videos, the commands and their handlers.
+
+The chat service is Signal (bot/signal_bot.py SignalBot subclasses this)."""
 
 import asyncio
 import logging
 from pathlib import Path
 from typing import Optional
-from urllib.parse import urlparse
 
 import aiohttp
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, ForceReply
-from telegram.ext import (
-    ApplicationBuilder, CommandHandler,
-    CallbackQueryHandler, ContextTypes,
-    MessageHandler, filters,
-)
+from urllib.parse import urlparse
+from bot.ui import Button, Context, ForceReply, Keyboard, Update
 
 from bot.helpers import (
     _md, _answer_bg, _edit_msg,
-    MD2, _GITHUB_REPO, _UPDATE_CHECK_INTERVAL,
+    MD, _GITHUB_REPO, _UPDATE_CHECK_INTERVAL,
 )
 from bot.callback_router import CallbackRoute, match_route
 from bot.activity import ActivityMixin
@@ -42,11 +39,10 @@ logger = logging.getLogger(__name__)
 
 
 class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, CommandsMixin, ActivityMixin, UpdateMixin):
-    """Telegram bot for parent video approval."""
+    """Parent video approval: commands, approval flow and notifications, independent of the chat service."""
 
-    def __init__(self, bot_token: str, admin_chat_id: str, video_store, config=None,
+    def __init__(self, admin_chat_id: str, video_store, config=None,
                  starter_channels_path: Optional[Path] = None):
-        self.bot_token = bot_token
         self.admin_chat_id = admin_chat_id
         self.admin_chat_target = self._normalize_chat_target(admin_chat_id)
         self.video_store = video_store
@@ -125,7 +121,7 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
         kwargs = {"reply_markup": ForceReply(selective=True)}
         if markdown:
             kwargs["text"] = _md(text)
-            kwargs["parse_mode"] = MD2
+            kwargs["parse_mode"] = MD
         else:
             kwargs["text"] = text
         await message.reply_text(**kwargs)
@@ -154,15 +150,15 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
         buttons = []
         row = []
         for p in profiles:
-            row.append(InlineKeyboardButton(p["display_name"], callback_data=f"child_sel:{p['id']}"))
+            row.append(Button(p["display_name"], callback_data=f"child_sel:{p['id']}"))
             if len(row) == 3:
                 buttons.append(row)
                 row = []
         if row:
             buttons.append(row)
         if allow_all:
-            buttons.append([InlineKeyboardButton(self.tr("All"), callback_data="child_sel:__all__")])
-        keyboard = InlineKeyboardMarkup(buttons)
+            buttons.append([Button(self.tr("All"), callback_data="child_sel:__all__")])
+        keyboard = Keyboard(buttons)
         await update.effective_message.reply_text(self.tr("Which child?"), reply_markup=keyboard)
 
     def _check_admin(self, update: Update) -> bool:
@@ -229,7 +225,7 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
                 logger.debug(f"Background channel resolve failed for {channel_name}: {e}")
         asyncio.create_task(_resolve())
 
-    # Slash commands shared by every chat backend (Telegram, Signal): name -> handler method.
+    # Slash commands: name -> handler method.
     _COMMANDS = {
         "start": "_cmd_start", "help": "_cmd_help", "pending": "_cmd_pending",
         "approved": "_cmd_approved", "stats": "_cmd_stats", "logs": "_cmd_logs",
@@ -240,40 +236,8 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
     }
 
     async def start(self) -> None:
-        """Start the bot."""
-        logger.info("Starting BrainRotGuard bot...")
-        from telegram.request import HTTPXRequest
-        request = HTTPXRequest(
-            connect_timeout=10.0, read_timeout=15.0, write_timeout=15.0,
-            connection_pool_size=10, pool_timeout=5.0,
-        )
-        builder = ApplicationBuilder().token(self.bot_token).request(request)
-        api_url = self.config.telegram.api_url if self.config else ""
-        if api_url:
-            # Custom Bot API server / relay: same path layout as api.telegram.org
-            builder = builder.base_url(f"{api_url}/bot").base_file_url(f"{api_url}/file/bot")
-            logger.info(f"Using custom Telegram API server: {urlparse(api_url).hostname}")
-        self._app = builder.build()
-
-        for name, method in self._COMMANDS.items():
-            self._app.add_handler(CommandHandler(name, getattr(self, method)))
-        self._app.add_handler(MessageHandler(
-            filters.Regex(r'^/revoke_[a-zA-Z0-9_]{11}$'), self._cmd_revoke,
-        ))
-        self._app.add_handler(MessageHandler(
-            filters.TEXT & ~filters.COMMAND, self._handle_wizard_reply,
-        ))
-        self._app.add_handler(CallbackQueryHandler(self._handle_callback))
-
-        await self._app.initialize()
-        await self._app.start()
-        await self._app.updater.start_polling(drop_pending_updates=True)
-        logger.info("BrainRotGuard bot started")
-
-        await self._send_setup_hub_if_first_run()
-
-        self._update_check_task = asyncio.create_task(self._version_check_loop())
-        self._start_update_result_loop()
+        """Connect to the chat service and start the background loops (the Signal backend does this)."""
+        raise NotImplementedError
 
     async def _send_setup_hub_if_first_run(self) -> None:
         """Send the setup hub to the admin when no channel is configured yet."""
@@ -285,7 +249,7 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
                     chat_id=chat_id,
                     text=text,
                     reply_markup=markup,
-                    parse_mode=MD2,
+                    parse_mode=MD,
                 )
                 self._pending_wizard[chat_id] = {
                     "step": "onboard_hub",
@@ -297,16 +261,10 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
 
 
     async def stop(self) -> None:
-        """Stop the bot."""
+        """Stop the background loops."""
         for task in (self._update_check_task, self._update_result_task):
             if task:
                 task.cancel()
-        if self._app:
-            logger.info("Stopping BrainRotGuard bot...")
-            await self._app.updater.stop()
-            await self._app.stop()
-            await self._app.shutdown()
-            logger.info("BrainRotGuard bot stopped")
 
     async def _version_check_loop(self) -> None:
         """Periodically check GitHub for new releases. Stops after notifying."""
@@ -379,7 +337,7 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
             await self._app.bot.send_message(
                 chat_id=self.admin_chat_target,
                 text=_md(text),
-                parse_mode=MD2,
+                parse_mode=MD,
                 disable_web_page_preview=True,
             )
             logger.info(f"Notified admin about v{latest}")
@@ -458,7 +416,7 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
         CallbackRoute("switch_confirm",     "_cb_switch_confirm",     min_parts=2, answer="", rejoin_from=1),
     ]
 
-    async def _handle_callback(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _handle_callback(self, update: Update, context: Context) -> None:
         """Dispatch inline button callbacks via the route table."""
         query = update.callback_query
         if not await self._require_admin(update):

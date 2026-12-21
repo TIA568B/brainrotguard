@@ -1,7 +1,7 @@
 # Adding a Language
 
 This directory contains the locale-specific translation tables used by both the
-web UI and the Telegram bot.
+web UI and the Signal bot.
 
 Current locales:
 
@@ -101,7 +101,7 @@ non-English locales should include translated values for every key they support.
 - Keep translation keys identical to the English source strings used in code.
 - Preserve placeholders exactly, for example `{name}`, `{limit}`, or `{time}`.
 - Keep category/day labels aligned with the helper functions in `i18n/__init__.py`.
-- If a string contains Markdown or Telegram formatting, preserve the structure
+- If a string contains Markdown formatting, preserve the structure
   of that formatting in the translation.
 - Avoid partial locale registration. If a locale is user-selectable, the core
   web and bot flows should be translated together.

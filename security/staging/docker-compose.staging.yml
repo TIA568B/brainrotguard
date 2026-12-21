@@ -1,5 +1,5 @@
 # Staging COPY of the app: own compose project, own volume, localhost-only port.
-# Never uses prod credentials or Telegram access; synthetic/scrubbed data only.
+# Never uses prod credentials or the Signal account; synthetic/scrubbed data only.
 services:
   app:
     build: ${REPO_DIR:?}
@@ -9,8 +9,7 @@ services:
     ports:
       - "127.0.0.1:${STAGING_PORT:-18080}:8080"
     environment:
-      - BRG_BOT_TOKEN=
-      - BRG_ADMIN_CHAT_ID=
+      - BRG_NOTIFY_BACKEND=none
       - BRG_PIN=
       - BRG_HTTPS_ONLY=0
       - BRG_TODDLER_PROFILES=default

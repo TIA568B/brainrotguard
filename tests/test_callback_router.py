@@ -217,7 +217,7 @@ class TestBotRouteTable:
 
     @pytest.fixture
     def bot_routes(self):
-        from bot.telegram_bot import BrainRotGuardBot
+        from bot.core import BrainRotGuardBot
         return BrainRotGuardBot._CALLBACK_ROUTES
 
     def test_all_routes_have_handler(self, bot_routes):
@@ -235,7 +235,7 @@ class TestBotRouteTable:
             seen.add(p)
 
     def test_all_handlers_exist_on_bot(self, bot_routes):
-        from bot.telegram_bot import BrainRotGuardBot
+        from bot.core import BrainRotGuardBot
         for route in bot_routes:
             assert hasattr(BrainRotGuardBot, route.handler), \
                 f"Handler {route.handler} not found on BrainRotGuardBot"

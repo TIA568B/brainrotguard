@@ -3,7 +3,7 @@
 import os
 import pytest
 
-from config import AppConfig, Config, TelegramConfig, expand_env_vars, load_config, WebConfig
+from config import AppConfig, Config, expand_env_vars, load_config, WebConfig
 
 
 class TestExpandEnvVars:
@@ -42,32 +42,31 @@ class TestConfigFromYaml:
         assert cfg.app.time_format == "locale"
         assert cfg.web.port == 8080
         assert cfg.web.pin == "4321"
-        assert cfg.telegram.bot_token == "fake:token123"
-        assert cfg.telegram.admin_chat_id == "99999"
+        assert not hasattr(cfg, "telegram")
         assert cfg.youtube.search_max_results == 10
         assert cfg.youtube.ydl_timeout == 15
 
     def test_env_var_expansion_in_yaml(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("BRG_BOT_TOKEN", "env_token_val")
-        monkeypatch.setenv("BRG_ADMIN_CHAT_ID", "77777")
+        monkeypatch.setenv("BRG_TEST_PIN", "2468")
         cfg_file = tmp_path / "env_config.yaml"
         cfg_file.write_text("""\
 web:
   host: 0.0.0.0
   port: 8080
-telegram:
-  bot_token: "${BRG_BOT_TOKEN}"
-  admin_chat_id: "${BRG_ADMIN_CHAT_ID}"
-youtube:
-  search_max_results: 5
+  pin: "${BRG_TEST_PIN}"
 database:
   path: "test.db"
-watch_limits:
-  daily_limit_minutes: 60
 """)
         cfg = Config.from_yaml(cfg_file)
-        assert cfg.telegram.bot_token == "env_token_val"
-        assert cfg.telegram.admin_chat_id == "77777"
+        assert cfg.web.pin == "2468"
+
+    def test_old_telegram_section_is_ignored(self, tmp_path, caplog):
+        cfg_file = tmp_path / "old.yaml"
+        cfg_file.write_text('telegram:\n  bot_token: "t"\n  admin_chat_id: "1"\ndatabase:\n  path: "test.db"\n')
+        import logging
+        with caplog.at_level(logging.WARNING):
+            cfg = Config.from_yaml(cfg_file)
+        assert cfg.database.path == "test.db" and "telegram section is ignored" in caplog.text
 
 
 class TestAppConfig:
@@ -96,9 +95,6 @@ app:
 web:
   host: 0.0.0.0
   port: 8080
-telegram:
-  bot_token: "t"
-  admin_chat_id: "1"
 youtube:
   search_max_results: 5
 database:
@@ -128,19 +124,15 @@ class TestConfigFromEnv:
         assert cfg.app.log_level == "info"
         assert cfg.web.host == "0.0.0.0"
         assert cfg.web.port == 8080
-        assert cfg.telegram.bot_token == ""
 
     def test_from_env_vars(self, monkeypatch):
         monkeypatch.setenv("BRG_WEB_PORT", "9090")
-        monkeypatch.setenv("BRG_BOT_TOKEN", "test_token")
-        monkeypatch.setenv("BRG_ADMIN_CHAT_ID", "11111")
         monkeypatch.setenv("BRG_LOCALE", "nb_NO")
         monkeypatch.setenv("BRG_TIME_FORMAT", "24h")
         cfg = Config.from_env()
         assert cfg.app.locale == "nb_NO"
         assert cfg.app.time_format == "24h"
         assert cfg.web.port == 9090
-        assert cfg.telegram.bot_token == "test_token"
 
 
 class TestLoadConfig:
@@ -157,9 +149,6 @@ app:
 web:
   host: 0.0.0.0
   port: 8080
-telegram:
-  bot_token: "t"
-  admin_chat_id: "1"
 youtube:
   search_max_results: 5
 database:
@@ -178,9 +167,6 @@ app:
 web:
   host: 0.0.0.0
   port: 8080
-telegram:
-  bot_token: "t"
-  admin_chat_id: "1"
 youtube:
   search_max_results: 5
 database:
@@ -207,9 +193,6 @@ watch_limits:
 web:
   host: 0.0.0.0
   port: 8080
-telegram:
-  bot_token: "t"
-  admin_chat_id: "1"
 youtube:
   search_max_results: 5
 database:
@@ -219,27 +202,6 @@ watch_limits:
 """)
         cfg = load_config(str(cfg_file))
         assert cfg.watch_limits.timezone == ""  # Reset to empty on invalid
-
-    def test_non_numeric_admin_chat_id_warning(self, tmp_path, caplog):
-        cfg_file = tmp_path / "bad_admin.yaml"
-        cfg_file.write_text("""\
-web:
-  host: 0.0.0.0
-  port: 8080
-telegram:
-  bot_token: "t"
-  admin_chat_id: "not_a_number"
-youtube:
-  search_max_results: 5
-database:
-  path: "test.db"
-watch_limits:
-  daily_limit_minutes: 60
-""")
-        import logging
-        with caplog.at_level(logging.WARNING):
-            load_config(str(cfg_file))
-        assert "not numeric" in caplog.text
 
 
 class TestWebConfig:
@@ -271,27 +233,3 @@ class TestWebConfig:
         """embed_host lands in an iframe src — only the two known origins may pass."""
         monkeypatch.setenv("BRG_EMBED_HOST", value)
         assert WebConfig().embed_host == "https://www.youtube-nocookie.com"
-
-
-class TestTelegramApiUrl:
-    def test_defaults_empty(self, monkeypatch):
-        monkeypatch.delenv("BRG_TELEGRAM_API_URL", raising=False)
-        assert TelegramConfig().api_url == ""
-
-    def test_from_env_strips_trailing_slash(self, monkeypatch):
-        monkeypatch.setenv("BRG_TELEGRAM_API_URL", " https://relay.example.com/ ")
-        assert TelegramConfig().api_url == "https://relay.example.com"
-
-    @pytest.mark.parametrize("value", ["relay.example.com", "ftp://relay.example.com", "https://", 1234])
-    def test_rejects_non_http_urls(self, value):
-        with pytest.raises(ValueError):
-            TelegramConfig(api_url=value)
-
-    def test_plain_http_allowed_with_warning(self, caplog):
-        with caplog.at_level("WARNING"):
-            assert TelegramConfig(api_url="http://relay.local:8081").api_url == "http://relay.local:8081"
-        assert "unencrypted" in caplog.text
-
-    def test_explicit_value_wins_over_env(self, monkeypatch):
-        monkeypatch.setenv("BRG_TELEGRAM_API_URL", "https://env.example.com")
-        assert TelegramConfig(api_url="https://yaml.example.com").api_url == "https://yaml.example.com"

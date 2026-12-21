@@ -92,7 +92,7 @@
     {# Also show uncategorized as fun #}
     {% set uncat_vids = breakdown | rejectattr("category") | list %}
     {% if uncat_vids %}
-    <div class="activity-category-header"><strong>{{ t("Entertainment (uncategorized)") }}</strong></div>
+    <div class="activity-category-header"><strong>{{ t("Fun (uncategorized)") }}</strong></div>
     <div class="activity-list">
         {% for v in uncat_vids %}
         <a href="/watch/{{ v.video_id }}" class="activity-row">

@@ -14,7 +14,6 @@ import uvicorn
 from config import load_config, Config, VALID_LOG_LEVELS
 from data.child_store import ChildStore
 from data.video_store import VideoStore
-from bot.telegram_bot import BrainRotGuardBot
 from web.app import app as fastapi_app
 from web.cache import init_app_state, invalidate_channel_cache, invalidate_catalog_cache
 from web.middleware import SecurityHeadersMiddleware, PinAuthMiddleware
@@ -28,7 +27,7 @@ logger = logging.getLogger("brainrotguard")
 
 
 class BrainRotGuard:
-    """Main orchestrator - runs FastAPI + Telegram bot."""
+    """Main orchestrator - runs FastAPI + the Signal approval bot."""
 
     def __init__(self, config: Config):
         self.config = config
@@ -61,20 +60,10 @@ class BrainRotGuard:
                 logger.info("Toddler mode on for profile %s", p["display_name"])
 
     def _make_bot(self):
-        """Chat backend from BRG_NOTIFY_BACKEND: signal (default), telegram, or none.
+        """Chat backend from BRG_NOTIFY_BACKEND: signal (default) or none.
         An unconfigured backend is not an error: the web app runs without approvals by chat."""
         backend = os.environ.get("BRG_NOTIFY_BACKEND", "signal").strip().lower()
         starter = Path(__file__).parent / "starter-channels.yaml"
-        if backend == "telegram":
-            if self.config.telegram.bot_token and self.config.telegram.admin_chat_id:
-                logger.info("Notify backend: Telegram")
-                return BrainRotGuardBot(
-                    bot_token=self.config.telegram.bot_token,
-                    admin_chat_id=self.config.telegram.admin_chat_id,
-                    video_store=self.video_store, config=self.config, starter_channels_path=starter,
-                )
-            logger.warning("BRG_NOTIFY_BACKEND=telegram but token/admin chat id missing: no chat backend")
-            return None
         if backend == "signal":
             from bot.signal_bot import SignalBot, signal_config_from_env
             cfg = signal_config_from_env()
@@ -159,7 +148,7 @@ class BrainRotGuard:
         self.running = True
         await self.setup()
 
-        # Start the chat bot (Signal or Telegram)
+        # Start the chat bot (Signal)
         if self.bot:
             await self.bot.start()
 
@@ -297,7 +286,7 @@ async def main() -> None:
     if not args.verbose and not args.log_level:
         logging.getLogger().setLevel(getattr(logging, config.app.log_level.upper()))
 
-    # Quiet noisy third-party HTTP loggers (python-telegram-bot uses httpx)
+    # Quiet noisy third-party HTTP loggers (the Signal client uses httpx)
     if not args.verbose:
         for name in ("httpx", "httpcore"):
             logging.getLogger(name).setLevel(logging.WARNING)

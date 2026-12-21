@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from bot.prod_update import REQUEST, RESULT, RUNNING, format_result
-from bot.telegram_bot import BrainRotGuardBot
+from bot.core import BrainRotGuardBot
 from config import AppConfig, Config
 from data.video_store import VideoStore
 
@@ -35,7 +35,7 @@ class _SendBot:
 def _bot(tmp_path):
     store = VideoStore(str(tmp_path / "videos.db"))
     store.create_profile("default", "Default")
-    bot = BrainRotGuardBot(bot_token="token", admin_chat_id=ADMIN, video_store=store,
+    bot = BrainRotGuardBot(admin_chat_id=ADMIN, video_store=store,
                            config=Config(app=AppConfig(locale="en")))
     bot._app = SimpleNamespace(bot=_SendBot())
     return bot

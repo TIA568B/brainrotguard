@@ -15,8 +15,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from telegram import Update
-from telegram.ext import ContextTypes
+from bot.ui import Context, Update
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +58,7 @@ def format_result(data: dict) -> str:
 class UpdateMixin:
     """The /update command and the loop that reports results."""
 
-    async def _cmd_update(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_update(self, update: Update, context: Context) -> None:
         if not await self._require_admin(update):
             return
         reply = update.effective_message.reply_text

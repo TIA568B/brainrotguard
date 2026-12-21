@@ -9,10 +9,11 @@ import time
 import httpx
 import pytest
 from aiohttp import web
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from bot.ui import Button, Keyboard
 
 from bot.signal_bot import (InboundGuard, ReplyCodes, SignalBot, extract_admin_text, group_chat,
-                            md2_to_plain, signal_config_from_env)
+                            signal_config_from_env)
+from bot.textfmt import render
 from data.pinhash import is_hashed
 from data.video_store import VideoStore
 
@@ -46,9 +47,12 @@ def note_to_self(text, dest=ACC, ts=None):
 
 # --- pure parts ---
 
-def test_md2_to_plain():
-    assert md2_to_plain(r"*Title:* My\_video \(1\)\!") == "Title: My_video (1)!"
-    assert md2_to_plain(r"[Watch](https://www.youtube.com/watch?v=abc\_d)") == "Watch: https://www.youtube.com/watch?v=abc_d"
+def test_markdown_becomes_signal_styles():
+    assert render("**Title:** My_video (1)!") == ("Title: My_video (1)!", ["0:6:BOLD"])
+    assert render(r"[Watch](https://www.youtube.com/watch?v=abc\_d)")[0] == "Watch: https://www.youtube.com/watch?v=abc_d"
+    assert render("5* rating, snake_case_song") == ("5* rating, snake_case_song", [])
+    assert render("_note_ `/help`") == ("note /help", ["0:4:ITALIC", "5:5:MONOSPACE"])
+    assert render("**B\u00e9 \U0001F600** x") == ("B\u00e9 \U0001F600 x", ["0:5:BOLD"])   # UTF-16 units
 
 
 def test_config_from_env():
@@ -100,27 +104,31 @@ def test_guard_replay_stale_and_rate():
 
 
 def _markup():
-    return InlineKeyboardMarkup([
-        [InlineKeyboardButton("Watch", url="https://www.youtube.com/watch?v=x")],
-        [InlineKeyboardButton("Approve Edu", callback_data="approve_edu:kid:x"),
-         InlineKeyboardButton("Approve Fun", callback_data="approve_fun:kid:x")],
-        [InlineKeyboardButton("Deny", callback_data="deny:kid:x")],
-        [InlineKeyboardButton("Allow channel (Edu)", callback_data="allowchan_edu:kid:x"),
-         InlineKeyboardButton(" ", callback_data="noop")],
+    return Keyboard([
+        [Button("Watch", url="https://www.youtube.com/watch?v=x")],
+        [Button("Approve Edu", callback_data="approve_edu:kid:x"),
+         Button("Approve Fun", callback_data="approve_fun:kid:x")],
+        [Button("Deny", callback_data="deny:kid:x")],
+        [Button("Allow channel (Edu)", callback_data="allowchan_edu:kid:x"),
+         Button(" ", callback_data="noop")],
     ])
 
 
 def test_reply_codes():
     c = ReplyCodes()
-    ref, block = c.register(ACC, _markup())
-    assert f"A {ref} = Approve Fun" in block and f"D {ref} = Deny" in block and f"E {ref} = Approve Edu" in block
-    assert f"{ref} 4 = Allow channel (Edu)" in block and "Watch: https://" in block
+    ref, block, styles = c.register(ACC, _markup())
+    assert f"A {ref}   Approve Fun" in block and f"D {ref}   Deny" in block and f"E {ref}   Approve Edu" in block
+    assert f"{ref} 4   Allow channel (Edu)" in block and "Watch: https://" in block
+    start, length, style = styles[0].split(":")
+    assert style == "BOLD" and block.encode("utf-16-le")[int(start) * 2:(int(start) + int(length)) * 2].decode("utf-16-le") == f"E {ref}"
+    _, block2, _ = c.register(ACC, _markup(), body="see https://www.youtube.com/watch?v=x")
+    assert "Watch:" not in block2                                # the link is already in the text
     assert c.resolve(STRANGER, f"A {ref}") is None              # other chat
     assert c.resolve(ACC, f"a {ref}") == "approve_fun:kid:x"
     assert c.resolve(ACC, f"D {ref}") is None                   # single use: whole message spent
-    ref2, _ = c.register(ACC, _markup())
+    ref2, _, _ = c.register(ACC, _markup())
     assert c.resolve(ACC, f"{ref2} 4") == "allowchan_edu:kid:x"
-    ref3, _ = c.register(ACC, _markup())
+    ref3, _, _ = c.register(ACC, _markup())
     c._refs[ref3]["t"] -= 10 ** 6
     assert c.resolve(ACC, f"D {ref3}") is None                  # expired
 
@@ -133,13 +141,18 @@ class FakeSignal:
         self.sent = []
         self.queue: asyncio.Queue = asyncio.Queue()
         self.ids = 0
+        self.ts = now_ms()
+        self.calls = []
 
     async def rpc(self, request):
         body = await request.json()
         assert body["jsonrpc"] == "2.0" and body["params"]["account"] == self.account
+        self.ts += 1
         if body["method"] == "send":
-            self.sent.append(body["params"])
-        return web.json_response({"jsonrpc": "2.0", "id": body["id"], "result": {"timestamp": now_ms()}})
+            self.sent.append({**body["params"], "_ts": self.ts})
+        else:
+            self.calls.append(body)
+        return web.json_response({"jsonrpc": "2.0", "id": body["id"], "result": {"timestamp": self.ts}})
 
     async def events(self, request):
         resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
@@ -192,8 +205,12 @@ def test_end_to_end_with_fake_daemon(store):
             await bot.notify_new_request(store.get_video("abcdefghijk", "kid"), profile_id="kid")
             msg = fake.sent[-1]["message"]
             assert fake.sent[-1]["recipient"] == [ADMIN2] or fake.sent[-1]["recipient"] == [ACC]
-            ref = int(re.search(r"#(\d+) reply with", msg).group(1))
-            assert "Fish song" in msg and f"A {ref} = " in msg and f"D {ref} = " in msg and "\\" not in msg
+            ref = int(re.search(r"^A (\d+)   ", msg, re.M).group(1))
+            assert "Fish song" in msg and f"D {ref}   " in msg and "\\" not in msg and "**" not in msg
+            assert msg.startswith("New video request\n\nFish song\nCh \u00b7 1:00\nhttps://www.youtube.com/watch?v=abcdefghijk")
+            assert "Watch on YouTube:" not in msg                       # the link appears once
+            assert f"{len('New video request') + 2}:9:BOLD" in fake.sent[-1]["textStyle"]   # the title is bold
+            request_ts = fake.sent[-1]["_ts"]
             # 2. a stranger's reply and a group reply change nothing
             await fake.queue.put(dm(STRANGER, f"A {ref}"))
             await fake.queue.put(dm(ADMIN2, f"A {ref}", groupInfo={"groupId": "g"}))
@@ -202,13 +219,17 @@ def test_end_to_end_with_fake_daemon(store):
             # 3. the admin approves from Note to Self
             await fake.queue.put(note_to_self(f"A {ref}"))
             assert await _wait(lambda: store.get_video("abcdefghijk", "kid")["status"] == "approved")
+            # the request message itself is edited to show the outcome and the next buttons
+            assert await _wait(lambda: any(m.get("editTimestamp") == request_ts for m in fake.sent))
+            edit = next(m for m in fake.sent if m.get("editTimestamp") == request_ts)
+            assert "Fish song" in edit["message"] and "Revoke" in edit["message"]
             # 4. replaying the same code does nothing more and says so
             n = len(fake.sent)
             await fake.queue.put(note_to_self(f"D {ref}"))
             assert await _wait(lambda: len(fake.sent) > n)
             assert "expired" in fake.sent[-1]["message"]
             assert store.get_video("abcdefghijk", "kid")["status"] == "approved"
-            # 5. same commands as Telegram
+            # 5. profile commands
             await fake.queue.put(dm(ADMIN2, "/child toddler Kid on"))
             assert await _wait(lambda: store.get_profile("kid")["toddler_mode"] == 1)
             await fake.queue.put(dm(ADMIN2, "/child gate Kid 3"))
@@ -245,7 +266,7 @@ def test_app_runs_with_no_backend(monkeypatch, tmp_path):
     g.video_store = VideoStore(db_path=str(tmp_path / "n.db"))
     monkeypatch.setenv("BRG_NOTIFY_BACKEND", "signal")
     assert g._make_bot() is None
-    monkeypatch.setenv("BRG_NOTIFY_BACKEND", "telegram")
+    monkeypatch.setenv("BRG_NOTIFY_BACKEND", "telegram")      # removed: no chat backend
     assert g._make_bot() is None
     monkeypatch.setenv("BRG_NOTIFY_BACKEND", "none")
     assert g._make_bot() is None
@@ -284,7 +305,7 @@ def test_group_end_to_end_with_fake_daemon(store):
             await bot.notify_new_request(store.get_video("aaaaaaaaaaa", "kid"), profile_id="kid")
             sent = fake.sent[-1]
             assert sent.get("groupId") == GROUP and "recipient" not in sent
-            ref = int(re.search(r"#(\d+) reply with", sent["message"]).group(1))
+            ref = int(re.search(r"^A (\d+)   ", sent["message"], re.M).group(1))
             # stranger in the group, and an allow-listed admin in another group: ignored
             await fake.queue.put(ev(STRANGER, f"A {ref}"))
             await fake.queue.put(ev(PARTNER, f"A {ref}", gid=OTHER_GROUP))
@@ -302,7 +323,7 @@ def test_group_end_to_end_with_fake_daemon(store):
             assert "expired" in fake.sent[-1]["message"] and fake.sent[-1]["groupId"] == GROUP
             # second request denied by the other parent
             await bot.notify_new_request(store.get_video("bbbbbbbbbbb", "kid"), profile_id="kid")
-            ref2 = int(re.search(r"#(\d+) reply with", fake.sent[-1]["message"]).group(1))
+            ref2 = int(re.search(r"^A (\d+)   ", fake.sent[-1]["message"], re.M).group(1))
             await fake.queue.put(ev(YOU, f"D {ref2}"))
             assert await _wait(lambda: store.get_video("bbbbbbbbbbb", "kid")["status"] == "denied")
             # commands from the group work; DM from an admin works and answers in the DM
@@ -317,3 +338,69 @@ def test_group_end_to_end_with_fake_daemon(store):
             await runner.cleanup()
 
     asyncio.run(run())
+
+
+# --- Signal message features: picture, edits, profile name ---
+
+class _RecordingTransport:
+    """SignalTransport with rpc recorded instead of sent."""
+
+    def __new__(cls):
+        from bot.signal_bot import SignalTransport
+        t = SignalTransport("http://signal-cli:8080", ACC, client=httpx.AsyncClient())
+        t.calls, t._next = [], [1000]
+
+        async def rpc(method, params):
+            t._next[0] += 1
+            t.calls.append((method, params))
+            return {"timestamp": t._next[0]}
+        t.rpc = rpc
+        return t
+
+
+def test_send_photo_attaches_the_picture():
+    from io import BytesIO
+    from bot.signal_bot import SigBotAPI
+    t = _RecordingTransport()
+    jpeg = b"\xff\xd8\xff\xe0" + b"x" * 100
+    asyncio.run(SigBotAPI(t).send_photo(ACC, photo=BytesIO(jpeg), caption="**Fish**", parse_mode="markdown"))
+    method, params = t.calls[-1]
+    assert method == "send" and params["message"] == "Fish" and params["textStyle"] == ["0:4:BOLD"]
+    assert params["attachments"][0].startswith("data:image/jpeg;filename=thumbnail.jpg;base64,")
+    asyncio.run(SigBotAPI(t).send_photo(ACC, photo=BytesIO(b"x" * 3_000_000), caption="big"))
+    assert "attachments" not in t.calls[-1][1]                  # too big: text only
+
+
+def test_edits_target_the_original_message_within_limits():
+    from bot.signal_bot import MAX_EDITS, SigMessage, SigQuery
+    t = _RecordingTransport()
+
+    async def run():
+        msg = await t.send(ACC, "**Fish song**", "markdown", _markup())
+        q = SigQuery(t, "approve_fun:kid:x", SigMessage(t, ACC), msg.timestamp)
+        await q.edit_message_reply_markup(reply_markup=Keyboard([[Button("Revoke", callback_data="revoke:kid:x")]]))
+        params = t.calls[-1][1]
+        assert params["editTimestamp"] == msg.timestamp
+        assert params["message"].startswith("Fish song\n\nReply with a code:")   # original text kept
+        assert "attachments" not in params
+        for _ in range(MAX_EDITS):
+            await q.edit_message_text("x")
+        assert "editTimestamp" not in t.calls[-1][1]            # past the edit limit: a new message
+        other = await t.send(ADMIN2, "hi")
+        q2 = SigQuery(t, "deny:kid:x", SigMessage(t, ACC), other.timestamp)
+        await q2.edit_message_text("y")
+        assert "editTimestamp" not in t.calls[-1][1]            # never edits a message in another chat
+    asyncio.run(run())
+
+
+def test_profile_name_is_set_once(store):
+    async def run():
+        bot = SignalBot({"url": "http://signal-cli:8080", "account": ACC, "admins": [ACC], "name": "ApprovalBot"},
+                        video_store=store)
+        bot.transport = _RecordingTransport()
+        await bot._set_profile_name()
+        await bot._set_profile_name()
+        calls = [c for c in bot.transport.calls if c[0] == "updateProfile"]
+        assert len(calls) == 1 and calls[0][1]["givenName"] == "ApprovalBot"
+    asyncio.run(run())
+    assert signal_config_from_env({"BRG_SIGNAL_ACCOUNT": ACC})["name"] == "ApprovalBot"

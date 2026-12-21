@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>YouTube approval system for kids.</strong><br>
-  Your child searches for videos on a tablet. You approve or deny from your phone via Telegram.
+  Your child searches for videos on a tablet. You approve or deny from your phone via Signal.
 </p>
 
 ---
@@ -21,14 +21,14 @@
 
 BrainRotGuard puts you in control of what your kids watch on YouTube — without standing over their shoulder.
 
-Your child gets a simple web page on their tablet where they can search YouTube and request videos. Every request sends you a Telegram message with the video thumbnail, title, channel, and duration. You tap **Approve** or **Deny** right in the chat. If approved, the video starts playing on their tablet automatically.
+Your child gets a simple web page on their tablet where they can search YouTube and request videos. Every request sends you a Signal message from ApprovalBot with the video thumbnail, title, channel, and length. You reply with a short code, such as `A 12`, to approve or deny it. If approved, the video starts playing on their tablet automatically.
 
 No YouTube account needed. No ads. No algorithmic rabbit holes. No "up next" autoplay.
 
 ### How It Works
 
 ```
-Kid's Tablet ----> BrainRotGuard Server ----> Router ----> Telegram Cloud ----> Parent's Phone
+Kid's Tablet ----> BrainRotGuard Server ----> Router ----> Signal ----> Parent's Phone
                         |
                   Tablet lockdown (Family Link / Screen Time)
                   only BrainRotGuard PWA allowed
@@ -36,7 +36,7 @@ Kid's Tablet ----> BrainRotGuard Server ----> Router ----> Telegram Cloud ----> 
 
 1. Kid opens BrainRotGuard on their tablet and searches for a video
 2. They tap **Request** on the one they want to watch
-3. You get a Telegram notification with all the details
+3. You get a Signal message with all the details
 4. You tap **Approve** or **Deny**
 5. Their screen updates automatically — approved videos play right away
 
@@ -48,7 +48,7 @@ Works on any screen size — desktop, tablet, and phone:
 
 ### Demo
 
-Kid searches, requests a video, parent approves via Telegram, video plays:
+Kid searches, requests a video, parent approves via Signal, video plays:
 
 https://github.com/user-attachments/assets/e36eeb48-bb28-4edd-8d8e-10d2fd30d002
 
@@ -86,7 +86,7 @@ Now I curate his content and I can see the difference. He's not parroting gamer 
 - **Dark theme** — easy on the eyes, designed for tablets
 
 ### For Parents
-- **Telegram approval** — approve/deny from anywhere with one tap
+- **Signal approval** — approve/deny from anywhere with a short reply code
 - **Channel allow/block lists** — trust a channel once, and new videos from it are auto-approved
 - **Multi-child profiles** — separate PINs, watch history, and time budgets per child
 - **Edu/Fun categories** — label channels and videos as educational or entertainment, each with its own daily time limit
@@ -102,27 +102,26 @@ Now I curate his content and I can see the difference. He's not parroting gamer 
 - **Word filters** — block videos whose titles contain specific words
 - **Search history** — see everything your child has searched for
 - **Starter channels** — curated list of kid-friendly channels (edu + fun) to import on first boot
-- **Update notifications** — automatic Telegram alert when a new version is available on GitHub
+- **Update notifications** — a Signal message when a new version is available on GitHub, and `/update` to deploy it
 - **PIN lock** — optional PIN gate so only your kid can access the web UI on the right device
 
 ### Privacy & Security
 - **100% self-hosted** — runs entirely on your own hardware inside your home network. No cloud service, no third-party accounts, no subscriptions
 - **No API key needed** — uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) for search and metadata
 - **YouTube embeds** — videos play via `youtube-nocookie.com` by default, which keeps `www.youtube.com` out of your DNS allowlist. If YouTube shows a "confirm you're not a bot" wall, set `BRG_EMBED_HOST=https://www.youtube.com` (see [Configuration](docs/configuration.md#player-embed-origin))
-- **Custom Telegram API server** — route the bot through your own Bot API server or relay with `BRG_TELEGRAM_API_URL`
 - **Single-file database** — all data is one SQLite file on your machine. Nothing phones home.
 - **Container runs as non-root** — Docker security best practice
 
 ## Quick Start
 
-> **Prerequisites:** [Docker](https://docs.docker.com/get-docker/), a [Telegram bot token](https://core.telegram.org/bots#how-do-i-create-a-bot), and your [chat ID](docs/setup.md#step-2-get-your-chat-id). New to this? The **[full setup guide](docs/setup.md)** walks through everything step by step.
+> **Prerequisites:** [Docker](https://docs.docker.com/get-docker/) and a phone number for the bot's Signal account. Signal setup (signal-cli, linking, the approvals group) is in [PROD_RUNBOOK.md](PROD_RUNBOOK.md#signal-approvals-and-admin-branch-kidsafe-signal). New to this? The **[full setup guide](docs/setup.md)** walks through everything step by step.
 
 ```bash
 git clone https://github.com/GHJJ123/brainrotguard.git
 cd brainrotguard
 cp .env.example .env
 cp config.example.yaml config.yaml
-# Edit .env with your bot token and chat ID
+# Edit .env (Signal settings: see PROD_RUNBOOK.md)
 docker compose up -d
 ```
 
@@ -149,23 +148,23 @@ See the [full Unraid setup guide](docs/setup.md#installing-on-unraid) for detail
 |-------------|-----------|
 | **A computer that stays on** | Raspberry Pi, old laptop, or home server — anything running Docker |
 | **Docker** | [Install Docker](https://docs.docker.com/get-docker/) |
-| **Telegram account** | The messaging app where you'll receive approval requests |
-| **Telegram bot token** | Created in 5 minutes via [@BotFather](https://core.telegram.org/bots#how-do-i-create-a-bot) |
+| **Signal** | The messaging app where you'll receive approval requests |
+| **A number for the bot** | A spare SIM or number for the ApprovalBot Signal account |
 | **Device lockdown** | [Family Link](https://families.google.com/familylink/) (Android) or [Screen Time](https://support.apple.com/en-us/HT208982) (iOS) to restrict browser access |
 
-> **Why Telegram?** It was the easiest way to build instant notifications with approve/deny buttons that work from your phone. No custom app to develop, no push notification infrastructure to maintain — Telegram handles all of that.
+> **Why Signal?** End-to-end encrypted, already on your phone, and the bot runs on your own server through signal-cli. Telegram support was removed in this fork.
 
-> **Network note:** BrainRotGuard runs on your home network. Your child's device needs to be on the same network to access the web UI. You can approve/deny from anywhere via Telegram — you don't need to be home for that part.
+> **Network note:** BrainRotGuard runs on your home network. Your child's device needs to be on the same network to access the web UI. You can approve/deny from anywhere via Signal — you don't need to be home for that part.
 
 ## Documentation
 
-- **[Setup Guide](docs/setup.md)** — full walkthrough from Telegram bot creation to device lockdown
+- **[Setup Guide](docs/setup.md)** — device lockdown and Docker setup (its Telegram steps are out of date: use the Signal section of [PROD_RUNBOOK.md](PROD_RUNBOOK.md))
 - [Configuration Reference](docs/configuration.md) — config.yaml options, environment variables, defaults
 - [Locale Guide](i18n/locales/README.md) — how translations work and how to add a new language
-- [Telegram Commands](docs/telegram-commands.md) — full command list for the parent bot
+- [Bot Commands](docs/bot-commands.md) — full command list for ApprovalBot
 - [Troubleshooting](docs/troubleshooting.md) — common issues and fixes
 - [Architecture](docs/architecture.md) — system diagrams and request flow
-- [Design Decisions](docs/design-decisions.md) — why yt-dlp, Telegram, SQLite, etc.
+- [Design Decisions](docs/design-decisions.md) — why yt-dlp, SQLite, etc.
 - [Running Without Docker](docs/running-without-docker.md) — plain Python setup (no containers)
 
 ## Support

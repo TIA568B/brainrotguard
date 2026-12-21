@@ -1,8 +1,8 @@
-"""Tests for Telegram bot localization and onboarding flows."""
+"""Tests for bot localization and onboarding flows."""
 
 import asyncio
 
-from bot.telegram_bot import BrainRotGuardBot
+from bot.core import BrainRotGuardBot
 from config import AppConfig, Config
 from data.video_store import VideoStore
 
@@ -63,7 +63,6 @@ def _make_bot(tmp_path, locale: str = "nb") -> tuple[BrainRotGuardBot, VideoStor
     store = VideoStore(str(tmp_path / "videos.db"))
     store.create_profile("default", "Default")
     bot = BrainRotGuardBot(
-        bot_token="token",
         admin_chat_id="-100123456",
         video_store=store,
         config=Config(app=AppConfig(locale=locale)),
@@ -168,7 +167,7 @@ def test_request_notification_falls_back_to_plain_text(tmp_path):
         asyncio.run(bot.notify_new_request(video))
 
         assert len(dummy_bot.calls) == 2
-        assert dummy_bot.calls[0]["parse_mode"] == "MarkdownV2"
+        assert dummy_bot.calls[0]["parse_mode"] == "markdown"
         assert "parse_mode" not in dummy_bot.calls[1]
         assert "Channel Name" in dummy_bot.calls[1]["text"]
     finally:
@@ -190,7 +189,7 @@ def test_switch_confirm_keep_clears_inline_buttons(tmp_path):
         store.close()
 
 
-def test_revoke_toast_uses_dedicated_localized_key(tmp_path):
+def test_revoke_toast_names_the_video(tmp_path):
     bot, store = _make_bot(tmp_path)
     try:
         store.add_video("dQw4w9WgXcQ", "Test Video", "Test Channel", profile_id="default")
@@ -203,6 +202,6 @@ def test_revoke_toast_uses_dedicated_localized_key(tmp_path):
 
         asyncio.run(_run())
 
-        assert query.answers == ["Fjernet!"]
+        assert len(query.answers) == 1 and query.answers[0].endswith(": Test Video")
     finally:
         store.close()

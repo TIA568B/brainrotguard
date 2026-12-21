@@ -6,7 +6,6 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 import yaml
 
@@ -59,7 +58,7 @@ class WebConfig:
     poll_interval: int = 3000  # ms between status checks on pending page
     pin: str = ""  # empty = no auth required
     session_secret: str = ""  # auto-generated if not set
-    base_url: str = ""  # e.g. http://10.0.0.1:8080 — used for links in Telegram messages
+    base_url: str = ""  # e.g. http://10.0.0.1:8080 — used for links in chat messages
     embed_host: str = ""  # origin the player iframe is loaded from
 
     # youtube-nocookie keeps www.youtube.com out of the DNS allowlist entirely, but
@@ -77,25 +76,6 @@ class WebConfig:
             self.embed_host = os.environ.get("BRG_EMBED_HOST", "")
         if self.embed_host not in self.EMBED_HOSTS:
             self.embed_host = self.EMBED_HOSTS[0]
-
-
-@dataclass
-class TelegramConfig:
-    """Telegram bot configuration."""
-    bot_token: str = ""
-    admin_chat_id: str = ""
-    api_url: str = ""  # custom Bot API server root, e.g. https://tg-relay.example.com
-
-    def __post_init__(self):
-        if not self.api_url:
-            self.api_url = os.environ.get("BRG_TELEGRAM_API_URL", "")
-        self.api_url = str(self.api_url).strip().rstrip("/")
-        if self.api_url:
-            parts = urlparse(self.api_url)
-            if parts.scheme not in ("http", "https") or not parts.hostname:
-                raise ValueError("telegram.api_url / BRG_TELEGRAM_API_URL must be an http(s) URL with a host")
-            if parts.scheme == "http":
-                logger.warning("telegram.api_url uses plain http — the bot token is sent unencrypted")
 
 
 @dataclass
@@ -127,7 +107,6 @@ class Config:
     """Main configuration container."""
     app: AppConfig = field(default_factory=AppConfig)
     web: WebConfig = field(default_factory=WebConfig)
-    telegram: TelegramConfig = field(default_factory=TelegramConfig)
     youtube: YouTubeConfig = field(default_factory=YouTubeConfig)
     database: DatabaseConfig = field(default_factory=DatabaseConfig)
     watch_limits: WatchLimitsConfig = field(default_factory=WatchLimitsConfig)
@@ -145,7 +124,8 @@ class Config:
         # Construct Config from expanded data
         app_data = expanded_config.get("app", {})
         web_data = expanded_config.get("web", {})
-        telegram_data = expanded_config.get("telegram", {})
+        if expanded_config.get("telegram"):
+            logger.warning("config: the telegram section is ignored (Telegram support was removed; the bot uses Signal)")
         youtube_data = expanded_config.get("youtube", {})
         database_data = expanded_config.get("database", {})
         watch_limits_data = expanded_config.get("watch_limits", {})
@@ -153,7 +133,6 @@ class Config:
         return cls(
             app=AppConfig(**app_data),
             web=WebConfig(**web_data),
-            telegram=TelegramConfig(**telegram_data),
             youtube=YouTubeConfig(**youtube_data),
             database=DatabaseConfig(**database_data),
             watch_limits=WatchLimitsConfig(**watch_limits_data),
@@ -176,11 +155,6 @@ class Config:
                 session_secret=os.environ.get("BRG_SESSION_SECRET", ""),
                 base_url=os.environ.get("BRG_BASE_URL", ""),
                 embed_host=os.environ.get("BRG_EMBED_HOST", ""),
-            ),
-            telegram=TelegramConfig(
-                bot_token=os.environ.get("BRG_BOT_TOKEN", ""),
-                admin_chat_id=os.environ.get("BRG_ADMIN_CHAT_ID", ""),
-                api_url=os.environ.get("BRG_TELEGRAM_API_URL", ""),
             ),
             youtube=YouTubeConfig(
                 search_max_results=int(os.environ.get("BRG_YOUTUBE_MAX_RESULTS", "50")),
@@ -231,16 +205,6 @@ def load_config(config_path: str | None = None) -> Config:
     from i18n import normalize_locale, normalize_time_format
     config.app.locale = normalize_locale(config.app.locale)
     config.app.time_format = normalize_time_format(config.app.time_format)
-
-    # Validate admin_chat_id
-    admin_id = config.telegram.admin_chat_id
-    if (os.environ.get("BRG_NOTIFY_BACKEND", "signal").strip().lower() != "telegram"
-            and not config.telegram.bot_token):
-        pass  # Telegram not in use: its settings are not checked
-    elif not admin_id:
-        logger.warning("telegram.admin_chat_id is empty — bot commands will be unauthorized")
-    elif not admin_id.lstrip("-").isdigit():
-        logger.warning("telegram.admin_chat_id %r is not numeric — admin checks will fail", admin_id)
 
     # Validate timezone at startup
     tz = config.watch_limits.timezone

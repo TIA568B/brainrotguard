@@ -2,10 +2,9 @@
 
 import logging
 
-from telegram import Update, InlineKeyboardMarkup
-from telegram.ext import ContextTypes
+from bot.ui import Context, Keyboard, Update
 
-from bot.helpers import _md, _answer_bg, _nav_row, _edit_msg, _channel_md_link, MD2
+from bot.helpers import _md, _answer_bg, _nav_row, _edit_msg, _channel_md_link, MD
 from bot.timelimits import _progress_bar
 from i18n import format_month_day
 from utils import get_today_str, get_day_utc_bounds, get_bonus_minutes
@@ -18,7 +17,7 @@ class ActivityMixin:
 
     # --- /watch command ---
 
-    async def _cmd_watch(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_watch(self, update: Update, context: Context) -> None:
         if not self._check_admin(update):
             return
 
@@ -154,14 +153,14 @@ class ActivityMixin:
                                                      channel=ch_link, watched=watched_min))
 
             await update.effective_message.reply_text(
-                _md("\n".join(lines)), parse_mode=MD2, disable_web_page_preview=True,
+                _md("\n".join(lines)), parse_mode=MD, disable_web_page_preview=True,
             )
 
         await self._with_child_context(update, context, _inner)
 
 
 
-    async def _cmd_logs(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_logs(self, update: Update, context: Context) -> None:
         if not self._check_admin(update):
             return
 
@@ -179,11 +178,11 @@ class ActivityMixin:
                 await update.effective_message.reply_text(self.tr("No activity in the {period}.", period=period))
                 return
             text, keyboard = self._render_logs_page(activity, days, 0, profile_id=profile["id"])
-            await update.effective_message.reply_text(text, parse_mode=MD2, reply_markup=keyboard)
+            await update.effective_message.reply_text(text, parse_mode=MD, reply_markup=keyboard)
 
         await self._with_child_context(update, context, _inner)
 
-    def _render_logs_page(self, activity: list, days: int, page: int, profile_id: str = "default") -> tuple[str, InlineKeyboardMarkup | None]:
+    def _render_logs_page(self, activity: list, days: int, page: int, profile_id: str = "default") -> tuple[str, Keyboard | None]:
         """Render a page of the activity log with pagination."""
         total = len(activity)
         page_size = self._LOGS_PAGE_SIZE
@@ -208,7 +207,7 @@ class ActivityMixin:
 
         nav = _nav_row(page, total, page_size, f"logs_page:{profile_id}:{days}",
                        back_label=self.tr("Back"), next_label=self.tr("Next"))
-        keyboard = InlineKeyboardMarkup([nav]) if nav else None
+        keyboard = Keyboard([nav]) if nav else None
         return _md("\n".join(lines)), keyboard
 
     async def _cb_logs_page(self, query, profile_id: str, days: int, page: int) -> None:
@@ -226,7 +225,7 @@ class ActivityMixin:
     # --- /search subcommands ---
 
 
-    async def _cmd_search(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_search(self, update: Update, context: Context) -> None:
         """Show search history. /search [days|today|all]."""
         if not self._check_admin(update):
             return
@@ -256,10 +255,10 @@ class ActivityMixin:
             return
         text, keyboard = self._render_search_page(searches, days, 0, profile_id=profile_id)
         await update.effective_message.reply_text(
-            text, parse_mode=MD2, reply_markup=keyboard, disable_web_page_preview=True,
+            text, parse_mode=MD, reply_markup=keyboard, disable_web_page_preview=True,
         )
 
-    def _render_search_page(self, searches: list, days: int, page: int, profile_id: str = "default") -> tuple[str, InlineKeyboardMarkup | None]:
+    def _render_search_page(self, searches: list, days: int, page: int, profile_id: str = "default") -> tuple[str, Keyboard | None]:
         """Render a page of search history."""
         total = len(searches)
         ps = self._SEARCH_PAGE_SIZE
@@ -282,7 +281,7 @@ class ActivityMixin:
 
         nav = _nav_row(page, total, ps, f"search_page:{profile_id}:{days}",
                        back_label=self.tr("Back"), next_label=self.tr("Next"))
-        keyboard = InlineKeyboardMarkup([nav]) if nav else None
+        keyboard = Keyboard([nav]) if nav else None
         return _md("\n".join(lines)), keyboard
 
     async def _cb_search_page(self, query, profile_id: str, days: int, page: int) -> None:
@@ -297,7 +296,7 @@ class ActivityMixin:
         text, keyboard = self._render_search_page(searches, days, page, profile_id=profile_id)
         await _edit_msg(query, text, keyboard, disable_preview=True)
 
-    async def _cmd_filter(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_filter(self, update: Update, context: Context) -> None:
         """Manage word filters. /filter [add|remove <word>]."""
         if not await self._require_admin(update):
             return
@@ -340,4 +339,4 @@ class ActivityMixin:
         lines = [self.tr("**Word Filters** (hidden everywhere):\n")]
         for w in words:
             lines.append(f"- `{w}`")
-        await update.effective_message.reply_text(_md("\n".join(lines)), parse_mode=MD2)
+        await update.effective_message.reply_text(_md("\n".join(lines)), parse_mode=MD)

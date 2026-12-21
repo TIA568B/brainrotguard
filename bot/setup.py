@@ -3,10 +3,9 @@
 import logging
 import re
 
-from telegram import ForceReply, Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import ContextTypes
+from bot.ui import Button, Context, ForceReply, Keyboard, Update
 
-from bot.helpers import _md, _answer_bg, _edit_msg, MD2
+from bot.helpers import _md, _answer_bg, _edit_msg, MD
 
 logger = logging.getLogger(__name__)
 
@@ -21,10 +20,10 @@ class SetupMixin:
         kwargs = {"reply_markup": ForceReply(selective=True)}
         text = _md(prompt) if markdown else prompt
         if markdown:
-            kwargs["parse_mode"] = MD2
+            kwargs["parse_mode"] = MD
         await message.reply_text(text, **kwargs)
 
-    def _build_setup_hub(self, chat_id: int) -> tuple[str, InlineKeyboardMarkup]:
+    def _build_setup_hub(self, chat_id: int) -> tuple[str, Keyboard]:
         """Build the setup hub message text + 4 category buttons with current status."""
         from version import __version__
         profiles = self._get_profiles()
@@ -104,20 +103,20 @@ class SetupMixin:
             f"  {self.tr('Shorts')} — {shorts_status}"
         )
 
-        keyboard = InlineKeyboardMarkup([
+        keyboard = Keyboard([
             [
-                InlineKeyboardButton(f"\U0001f9d2 {self.tr('Children')}", callback_data="onboard_children"),
-                InlineKeyboardButton(f"\u23f0 {self.tr('Time Limits')}", callback_data="onboard_time"),
+                Button(f"\U0001f9d2 {self.tr('Children')}", callback_data="onboard_children"),
+                Button(f"\u23f0 {self.tr('Time Limits')}", callback_data="onboard_time"),
             ],
             [
-                InlineKeyboardButton(f"\U0001f4fa {self.tr('Channels')}", callback_data="onboard_channels"),
-                InlineKeyboardButton(f"\U0001f3ac {self.tr('Shorts')}", callback_data="onboard_shorts"),
+                Button(f"\U0001f4fa {self.tr('Channels')}", callback_data="onboard_channels"),
+                Button(f"\U0001f3ac {self.tr('Shorts')}", callback_data="onboard_shorts"),
             ],
-            [InlineKeyboardButton(f"\u2705 {self.tr('Done')}", callback_data="onboard_done")],
+            [Button(f"\u2705 {self.tr('Done')}", callback_data="onboard_done")],
         ])
         return _md(text), keyboard
 
-    async def _cmd_setup(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_setup(self, update: Update, context: Context) -> None:
         """Send the setup hub (alias for /start)."""
         if not await self._require_admin(update):
             return
@@ -127,7 +126,7 @@ class SetupMixin:
         """Send the hub message and track its message_id."""
         chat_id = update.effective_chat.id
         text, markup = self._build_setup_hub(chat_id)
-        msg = await update.effective_message.reply_text(text, parse_mode=MD2, reply_markup=markup)
+        msg = await update.effective_message.reply_text(text, parse_mode=MD, reply_markup=markup)
         self._pending_wizard[chat_id] = {
             "step": "onboard_hub",
             "hub_message_id": msg.message_id,
@@ -161,7 +160,7 @@ class SetupMixin:
 
     # --- Children section ---
 
-    def _build_children_submenu(self) -> tuple[str, InlineKeyboardMarkup]:
+    def _build_children_submenu(self) -> tuple[str, Keyboard]:
         """Render children sub-menu showing current profiles."""
         profiles = self._get_profiles()
         lines = [f"**{self.tr('Children Setup')}**\n"]
@@ -176,11 +175,11 @@ class SetupMixin:
         # Show rename button if default profile exists (unnamed)
         has_default = any(p["display_name"].lower() == "default" for p in profiles)
         if has_default:
-            buttons.append([InlineKeyboardButton(self.tr("Rename Default"), callback_data="onboard_child_rename")])
-        buttons.append([InlineKeyboardButton(self.tr("Add Child"), callback_data="onboard_child_add")])
-        buttons.append([InlineKeyboardButton(f"\u2190 {self.tr('Back')}", callback_data="onboard_child_back")])
+            buttons.append([Button(self.tr("Rename Default"), callback_data="onboard_child_rename")])
+        buttons.append([Button(self.tr("Add Child"), callback_data="onboard_child_add")])
+        buttons.append([Button(f"\u2190 {self.tr('Back')}", callback_data="onboard_child_back")])
 
-        return _md("\n".join(lines)), InlineKeyboardMarkup(buttons)
+        return _md("\n".join(lines)), Keyboard(buttons)
 
     async def _cb_onboard_children(self, query) -> None:
         """Enter children sub-menu."""
@@ -243,7 +242,7 @@ class SetupMixin:
 
     # --- Channels section ---
 
-    def _build_channels_submenu(self) -> tuple[str, InlineKeyboardMarkup]:
+    def _build_channels_submenu(self) -> tuple[str, Keyboard]:
         """Render channels sub-menu with per-profile stats."""
         profiles = self._get_profiles()
         lines = [f"**{self.tr('Channels')}**\n"]
@@ -257,13 +256,13 @@ class SetupMixin:
 
         buttons = []
         if len(profiles) == 1:
-            buttons.append([InlineKeyboardButton(
+            buttons.append([Button(
                 self.tr("Browse Starters"), callback_data=f"onboard_chan_sel:{profiles[0]['id']}",
             )])
         else:
             row = []
             for p in profiles:
-                row.append(InlineKeyboardButton(
+                row.append(Button(
                     p["display_name"], callback_data=f"onboard_chan_sel:{p['id']}",
                 ))
                 if len(row) == 3:
@@ -271,8 +270,8 @@ class SetupMixin:
                     row = []
             if row:
                 buttons.append(row)
-        buttons.append([InlineKeyboardButton(f"\u2190 {self.tr('Back')}", callback_data="onboard_chan_back")])
-        return _md("\n".join(lines)), InlineKeyboardMarkup(buttons)
+        buttons.append([Button(f"\u2190 {self.tr('Back')}", callback_data="onboard_chan_back")])
+        return _md("\n".join(lines)), Keyboard(buttons)
 
     async def _cb_onboard_channels(self, query) -> None:
         """Enter channels sub-menu."""
@@ -297,7 +296,7 @@ class SetupMixin:
 
     # --- Time section ---
 
-    def _build_time_submenu(self) -> tuple[str, InlineKeyboardMarkup]:
+    def _build_time_submenu(self) -> tuple[str, Keyboard]:
         """Render time limits sub-menu with per-profile status."""
         profiles = self._get_profiles()
         lines = [f"**{self.tr('Time Limits')}**\n"]
@@ -326,13 +325,13 @@ class SetupMixin:
 
         buttons = []
         if len(profiles) == 1:
-            buttons.append([InlineKeyboardButton(
+            buttons.append([Button(
                 self.tr("Set Limits"), callback_data=f"onboard_time_sel:{profiles[0]['id']}",
             )])
         else:
             row = []
             for p in profiles:
-                row.append(InlineKeyboardButton(
+                row.append(Button(
                     p["display_name"], callback_data=f"onboard_time_sel:{p['id']}",
                 ))
                 if len(row) == 3:
@@ -340,8 +339,8 @@ class SetupMixin:
                     row = []
             if row:
                 buttons.append(row)
-        buttons.append([InlineKeyboardButton(f"\u2190 {self.tr('Back')}", callback_data="onboard_time_back")])
-        return _md("\n".join(lines)), InlineKeyboardMarkup(buttons)
+        buttons.append([Button(f"\u2190 {self.tr('Back')}", callback_data="onboard_time_back")])
+        return _md("\n".join(lines)), Keyboard(buttons)
 
     async def _cb_onboard_time(self, query) -> None:
         """Enter time limits sub-menu."""
@@ -367,12 +366,12 @@ class SetupMixin:
             f"**{self.tr('Limits')}** \u2014 {self.tr('daily screen time budgets')}\n"
             f"**{self.tr('Schedule')}** \u2014 {self.tr('when videos are available')}"
         )
-        keyboard = InlineKeyboardMarkup([
+        keyboard = Keyboard([
             [
-                InlineKeyboardButton(self.tr("Limits"), callback_data="setup_top:limits"),
-                InlineKeyboardButton(self.tr("Schedule"), callback_data="setup_top:schedule"),
+                Button(self.tr("Limits"), callback_data="setup_top:limits"),
+                Button(self.tr("Schedule"), callback_data="setup_top:schedule"),
             ],
-            [InlineKeyboardButton(f"\u2190 {self.tr('Back')}", callback_data="onboard_time_back")],
+            [Button(f"\u2190 {self.tr('Back')}", callback_data="onboard_time_back")],
         ])
         await _edit_msg(query, text, keyboard)
 
@@ -386,14 +385,14 @@ class SetupMixin:
         text, markup = self._build_time_submenu()
         try:
             await self._app.bot.send_message(
-                chat_id=chat_id, text=text, parse_mode=MD2, reply_markup=markup,
+                chat_id=chat_id, text=text, parse_mode=MD, reply_markup=markup,
             )
         except Exception as e:
             logger.error(f"Failed to send onboard time return: {e}")
 
     # --- Shorts section ---
 
-    def _build_shorts_submenu(self, selected_profile_id: str = "", selected_name: str = "") -> tuple[str, InlineKeyboardMarkup]:
+    def _build_shorts_submenu(self, selected_profile_id: str = "", selected_name: str = "") -> tuple[str, Keyboard]:
         """Render shorts sub-menu with per-profile status."""
         profiles = self._get_profiles()
         if selected_name:
@@ -416,20 +415,20 @@ class SetupMixin:
             # Direct enable/disable for single child
             pid = profiles[0]["id"]
             buttons.append([
-                InlineKeyboardButton(self.tr("Enable"), callback_data=f"onboard_shorts_tog:{pid}:on"),
-                InlineKeyboardButton(self.tr("Disable"), callback_data=f"onboard_shorts_tog:{pid}:off"),
+                Button(self.tr("Enable"), callback_data=f"onboard_shorts_tog:{pid}:on"),
+                Button(self.tr("Disable"), callback_data=f"onboard_shorts_tog:{pid}:off"),
             ])
         elif selected_profile_id:
             # Show toggle for selected profile
             buttons.append([
-                InlineKeyboardButton(self.tr("Enable"), callback_data=f"onboard_shorts_tog:{selected_profile_id}:on"),
-                InlineKeyboardButton(self.tr("Disable"), callback_data=f"onboard_shorts_tog:{selected_profile_id}:off"),
+                Button(self.tr("Enable"), callback_data=f"onboard_shorts_tog:{selected_profile_id}:on"),
+                Button(self.tr("Disable"), callback_data=f"onboard_shorts_tog:{selected_profile_id}:off"),
             ])
         else:
             # Profile selector
             row = []
             for p in profiles:
-                row.append(InlineKeyboardButton(
+                row.append(Button(
                     p["display_name"], callback_data=f"onboard_shorts_sel:{p['id']}",
                 ))
                 if len(row) == 3:
@@ -437,8 +436,8 @@ class SetupMixin:
                     row = []
             if row:
                 buttons.append(row)
-        buttons.append([InlineKeyboardButton(f"\u2190 {self.tr('Back')}", callback_data="onboard_shorts_back")])
-        return _md("\n".join(lines)), InlineKeyboardMarkup(buttons)
+        buttons.append([Button(f"\u2190 {self.tr('Back')}", callback_data="onboard_shorts_back")])
+        return _md("\n".join(lines)), Keyboard(buttons)
 
     async def _cb_onboard_shorts(self, query) -> None:
         """Enter shorts sub-menu."""
@@ -512,9 +511,9 @@ class SetupMixin:
                 state["last_profile_id"] = target_pid
                 state["last_profile_name"] = name
                 self._pending_wizard[chat_id] = state
-                keyboard = InlineKeyboardMarkup([[
-                    InlineKeyboardButton(self.tr("Set PIN"), callback_data="onboard_child_pin:yes"),
-                    InlineKeyboardButton(self.tr("No PIN"), callback_data="onboard_child_pin:no"),
+                keyboard = Keyboard([[
+                    Button(self.tr("Set PIN"), callback_data="onboard_child_pin:yes"),
+                    Button(self.tr("No PIN"), callback_data="onboard_child_pin:no"),
                 ]])
                 await update.effective_message.reply_text(
                     self.tr("Set a PIN for {name}?", name=name),
@@ -533,9 +532,9 @@ class SetupMixin:
                 state["last_profile_id"] = pid
                 state["last_profile_name"] = name
                 self._pending_wizard[chat_id] = state
-                keyboard = InlineKeyboardMarkup([[
-                    InlineKeyboardButton(self.tr("Set PIN"), callback_data="onboard_child_pin:yes"),
-                    InlineKeyboardButton(self.tr("No PIN"), callback_data="onboard_child_pin:no"),
+                keyboard = Keyboard([[
+                    Button(self.tr("Set PIN"), callback_data="onboard_child_pin:yes"),
+                    Button(self.tr("No PIN"), callback_data="onboard_child_pin:no"),
                 ]])
                 await update.effective_message.reply_text(
                     self.tr("Set a PIN for {name}?", name=name),
@@ -551,7 +550,7 @@ class SetupMixin:
             state["step"] = "onboard_hub"
             self._pending_wizard[chat_id] = state
             text_msg, markup = self._build_children_submenu()
-            await update.effective_message.reply_text(text_msg, parse_mode=MD2, reply_markup=markup)
+            await update.effective_message.reply_text(text_msg, parse_mode=MD, reply_markup=markup)
             return True
 
         return False

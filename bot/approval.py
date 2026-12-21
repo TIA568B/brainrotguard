@@ -6,9 +6,9 @@ from io import BytesIO
 from urllib.parse import urlparse
 
 import aiohttp
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from bot.ui import Button, Keyboard, Update
 
-from bot.helpers import _md, _channel_md_link, _answer_bg, _edit_msg, MD2
+from bot.helpers import _md, _md_escape, _answer_bg, _edit_msg, MD
 from youtube.extractor import format_duration, THUMB_ALLOWED_HOSTS
 
 logger = logging.getLogger(__name__)
@@ -25,7 +25,6 @@ class ApprovalMixin:
 
         video_id = video['video_id']
         title = video['title']
-        channel_link = _channel_md_link(video['channel_name'], video.get('channel_id'))
         duration = format_duration(video.get('duration'))
         is_short = video.get('is_short')
         if is_short:
@@ -48,58 +47,48 @@ class ApprovalMixin:
             other_name = other_profile["display_name"] if other_profile else self.tr("another child")
             cross_child_note = f"\n_{self.tr('Already approved for {name}', name=other_name)}_"
 
-        short_label = f" {self.tr('[SHORT]')}" if is_short else ""
-        from_label = self.tr(" from {name}", name=child_name) if child_name else ""
-        request_label = self.tr(
-            "New Video Request{short_label}{from_label}",
-            short_label=short_label,
-            from_label=from_label,
-        )
+        heading = (self.tr("{name} wants to watch", name=child_name) if child_name
+                   else self.tr("New video request"))
+        details = " \u00b7 ".join(x for x in (
+            self.tr("Short") if is_short else "", video['channel_name'], duration) if x)
+        other_line = self.tr("Already approved for {name}", name=other_name) if cross_child_note else ""
         caption = _md(
-            f"**{request_label}**\n\n"
-            f"**{self.tr('Title:')}** {title}\n"
-            f"**{self.tr('Channel:')}** {channel_link}\n"
-            f"**{self.tr('Duration:')}** {duration}\n"
-            f"[{self.tr('Watch on YouTube')}]({yt_link}){cross_child_note}"
+            f"{heading}\n\n"
+            f"**{_md_escape(title)}**\n"
+            f"{_md_escape(details)}\n"
+            f"{_md_escape(yt_link)}"
+            + (f"\n\n_{_md_escape(other_line)}_" if other_line else "")
         )
-        plain_text = (
-            f"{request_label}\n\n"
-            f"{self.tr('Title:')} {title}\n"
-            f"{self.tr('Channel:')} {video['channel_name']}\n"
-            f"{self.tr('Duration:')} {duration}\n"
-            f"{self.tr('Watch on YouTube')}: {yt_link}"
-        )
-        if cross_child_note:
-            plain_text = f"{plain_text}\n{self.tr('Already approved for {name}', name=other_name)}"
+        plain_text = f"{heading}\n\n{title}\n{details}\n{yt_link}" + (f"\n\n{other_line}" if other_line else "")
 
         # Use profile_id in callback data — short enough to fit 64-byte limit
         # Format: action:profile_id:video_id (profile_id max ~20 chars)
         pid = profile_id
         buttons = [
-            [InlineKeyboardButton(self.tr("Watch on YouTube"), url=yt_link)],
+            [Button(self.tr("Watch on YouTube"), url=yt_link)],
         ]
         # If cross-child approved, show auto-approve button
         if other and len(profiles) > 1:
             buttons.append([
-                InlineKeyboardButton(self.tr("Auto-approve"), callback_data=f"autoapprove:{pid}:{video_id}"),
+                Button(self.tr("Approve, as for {name}", name=other_name), callback_data=f"autoapprove:{pid}:{video_id}"),
             ])
         buttons.extend([
             [
-                InlineKeyboardButton(self.tr("Approve Edu"), callback_data=f"approve_edu:{pid}:{video_id}"),
-                InlineKeyboardButton(self.tr("Approve Fun"), callback_data=f"approve_fun:{pid}:{video_id}"),
+                Button(self.tr("Approve as Educational"), callback_data=f"approve_edu:{pid}:{video_id}"),
+                Button(self.tr("Approve as Fun"), callback_data=f"approve_fun:{pid}:{video_id}"),
             ],
             [
-                InlineKeyboardButton(self.tr("Deny"), callback_data=f"deny:{pid}:{video_id}"),
+                Button(self.tr("Deny"), callback_data=f"deny:{pid}:{video_id}"),
             ],
             [
-                InlineKeyboardButton(self.tr("Allow channel (Edu)"), callback_data=f"allowchan_edu:{pid}:{video_id}"),
-                InlineKeyboardButton(self.tr("Allow channel (Fun)"), callback_data=f"allowchan_fun:{pid}:{video_id}"),
+                Button(self.tr("Allow the whole channel as Educational"), callback_data=f"allowchan_edu:{pid}:{video_id}"),
+                Button(self.tr("Allow the whole channel as Fun"), callback_data=f"allowchan_fun:{pid}:{video_id}"),
             ],
             [
-                InlineKeyboardButton(self.tr("Block Channel"), callback_data=f"blockchan:{pid}:{video_id}"),
+                Button(self.tr("Block the channel"), callback_data=f"blockchan:{pid}:{video_id}"),
             ],
         ])
-        keyboard = InlineKeyboardMarkup(buttons)
+        keyboard = Keyboard(buttons)
 
         try:
             # Try to send with thumbnail (only fetch from known YouTube CDN domains)
@@ -120,7 +109,7 @@ class ApprovalMixin:
                                     photo=photo_data,
                                     caption=caption,
                                     reply_markup=keyboard,
-                                    parse_mode=MD2,
+                                    parse_mode=MD,
                                 )
                                 return
                 except Exception as e:
@@ -131,7 +120,7 @@ class ApprovalMixin:
                 chat_id=self.admin_chat_target,
                 text=caption,
                 reply_markup=keyboard,
-                parse_mode=MD2,
+                parse_mode=MD,
             )
         except Exception as e:
             logger.warning(f"Markdown notification failed for video {video_id}: {e}")
@@ -191,29 +180,28 @@ class ApprovalMixin:
         if self.on_video_change:
             self.on_video_change()
 
-        channel_link = _channel_md_link(video['channel_name'], video.get('channel_id'))
         yt_link = f"https://www.youtube.com/watch?v={video_id}"
-        cat_label = self.cat_label(cat)
+        status_label = self.tr("Approved as {category}, as for the other child", category=self.cat_label(cat))
         result_text = _md(
-            f"**{self.tr('AUTO-APPROVED ({category})', category=cat_label)}**\n\n"
-            f"**{self.tr('Title:')}** {video['title']}\n"
-            f"**{self.tr('Channel:')}** {channel_link}\n"
-            f"[{self.tr('Watch on YouTube')}]({yt_link})"
+            f"{_md_escape(status_label)}\n\n"
+            f"**{_md_escape(video['title'])}**\n"
+            f"{_md_escape(video['channel_name'])}\n"
+            f"{_md_escape(yt_link)}"
         )
-        reply_markup = InlineKeyboardMarkup([[
-            InlineKeyboardButton(self.tr("Revoke"), callback_data=f"revoke:{profile_id}:{video_id}"),
+        reply_markup = Keyboard([[
+            Button(self.tr("Revoke"), callback_data=f"revoke:{profile_id}:{video_id}"),
         ]])
         try:
-            await query.edit_message_caption(caption=result_text, reply_markup=reply_markup, parse_mode=MD2)
+            await query.edit_message_caption(caption=result_text, reply_markup=reply_markup, parse_mode=MD)
         except Exception:
-            await query.edit_message_text(text=result_text, reply_markup=reply_markup, parse_mode=MD2)
+            await query.edit_message_text(text=result_text, reply_markup=reply_markup, parse_mode=MD)
 
-    def _approved_markup(self, profile_id: str, video_id: str, category: str) -> InlineKeyboardMarkup:
+    def _approved_markup(self, profile_id: str, video_id: str, category: str) -> Keyboard:
         """Buttons left on an approved video: revoke it, or move it to the other category."""
         other = "edu" if category == "fun" else "fun"
-        return InlineKeyboardMarkup([[
-            InlineKeyboardButton(self.tr("Revoke"), callback_data=f"revoke:{profile_id}:{video_id}"),
-            InlineKeyboardButton(
+        return Keyboard([[
+            Button(self.tr("Revoke"), callback_data=f"revoke:{profile_id}:{video_id}"),
+            Button(
                 self.tr("Move to {category}", category=self.cat_label(other, short=True)),
                 callback_data=f"setcat_{other}:{profile_id}:{video_id}",
             ),
@@ -278,25 +266,24 @@ class ApprovalMixin:
         if action == "approve" and video['status'] == 'pending':
             cs.update_status(video_id, "approved")
             cs.set_video_category(video_id, "fun")
-            _answer_bg(query, self.tr("Approved!"))
-            status_label = self.tr("APPROVED")
+            status_label = self.tr("Approved")
+            _answer_bg(query, f"{status_label}: {video['title']}")
             approved = True
         elif action in ("approve_edu", "approve_fun") and video['status'] == 'pending':
             cat = "edu" if action == "approve_edu" else "fun"
             cs.update_status(video_id, "approved")
             cs.set_video_category(video_id, cat)
-            cat_label = self.cat_label(cat)
-            _answer_bg(query, f"{self.tr('Approved!')} ({cat_label})")
-            status_label = f"{self.tr('APPROVED')} ({cat_label})"
+            status_label = self.tr("Approved as {category}", category=self.cat_label(cat))
+            _answer_bg(query, f"{status_label}: {video['title']}")
             approved = True
         elif action == "deny" and video['status'] == 'pending':
             cs.update_status(video_id, "denied")
-            _answer_bg(query, self.tr("Denied."))
-            status_label = self.tr("DENIED")
+            status_label = self.tr("Denied")
+            _answer_bg(query, f"{status_label}: {video['title']}")
         elif action == "revoke" and video['status'] == 'approved':
             cs.update_status(video_id, "denied")
-            _answer_bg(query, self.tr("Revoked!"))
-            status_label = self.tr("REVOKED")
+            status_label = self.tr("Revoked")
+            _answer_bg(query, f"{status_label}: {video['title']}")
         elif action == "allowchan":
             channel = video['channel_name']
             cid = video.get('channel_id')
@@ -305,11 +292,11 @@ class ApprovalMixin:
             if video['status'] == 'pending':
                 cs.update_status(video_id, "approved")
                 cs.set_video_category(video_id, "fun")
-                status_label = self.tr("{approved} + CHANNEL ALLOWED", approved=self.tr("APPROVED"))
+                status_label = self.tr("Approved, and the whole channel is allowed")
                 approved = True
             else:
-                status_label = self.tr("CHANNEL ALLOWED (video already {status})", status=self.tr(video["status"]))
-            _answer_bg(query, self.tr("Allowlisted: {channel}", channel=channel))
+                status_label = self.tr("Channel allowed (this video was already {status})", status=self.tr(video["status"]))
+            _answer_bg(query, self.tr("Channel allowed: {channel}", channel=channel))
             if self.on_channel_change:
                 self.on_channel_change(profile_id)
         elif action in ("allowchan_edu", "allowchan_fun"):
@@ -322,13 +309,12 @@ class ApprovalMixin:
             if video['status'] == 'pending':
                 cs.update_status(video_id, "approved")
                 cs.set_video_category(video_id, cat)
-                status_label = self.tr("{approved} + CHANNEL ALLOWED ({category})",
-                                       approved=self.tr("APPROVED"), category=cat_label)
+                status_label = self.tr("Approved, and the whole channel is allowed as {category}", category=cat_label)
                 approved = True
             else:
-                status_label = self.tr("CHANNEL ALLOWED ({category}) (video already {status})",
+                status_label = self.tr("Channel allowed as {category} (this video was already {status})",
                                        category=cat_label, status=self.tr(video["status"]))
-            _answer_bg(query, self.tr("Allowlisted ({category}): {channel}",
+            _answer_bg(query, self.tr("Channel allowed as {category}: {channel}",
                                       category=cat_label, channel=channel))
             if self.on_channel_change:
                 self.on_channel_change(profile_id)
@@ -339,10 +325,10 @@ class ApprovalMixin:
             self._resolve_channel_bg(channel, cid, video_id=video_id, profile_id=profile_id)
             if video['status'] == 'pending':
                 cs.update_status(video_id, "denied")
-                status_label = self.tr("{denied} + CHANNEL BLOCKED", denied=self.tr("DENIED"))
+                status_label = self.tr("Denied, and the channel is blocked")
             else:
-                status_label = self.tr("CHANNEL BLOCKED (video already {status})", status=self.tr(video["status"]))
-            _answer_bg(query, self.tr("Blocked: {channel}", channel=channel))
+                status_label = self.tr("Channel blocked (this video was already {status})", status=self.tr(video["status"]))
+            _answer_bg(query, self.tr("Channel blocked: {channel}", channel=channel))
             if self.on_channel_change:
                 self.on_channel_change(profile_id)
         else:
@@ -352,13 +338,12 @@ class ApprovalMixin:
         if self.on_video_change:
             self.on_video_change()
 
-        channel_link = _channel_md_link(video['channel_name'], video.get('channel_id'))
+        details = " \u00b7 ".join(x for x in (video['channel_name'], duration) if x)
         result_text = _md(
-            f"**{status_label}**\n\n"
-            f"**{self.tr('Title:')}** {video['title']}\n"
-            f"**{self.tr('Channel:')}** {channel_link}\n"
-            f"**{self.tr('Duration:')}** {duration}\n"
-            f"[{self.tr('Watch on YouTube')}]({yt_link})"
+            f"{_md_escape(status_label)}\n\n"
+            f"**{_md_escape(video['title'])}**\n"
+            f"{_md_escape(details)}\n"
+            f"{_md_escape(yt_link)}"
         )
 
         if approved:
@@ -369,6 +354,6 @@ class ApprovalMixin:
             reply_markup = None
 
         try:
-            await query.edit_message_caption(caption=result_text, reply_markup=reply_markup, parse_mode=MD2)
+            await query.edit_message_caption(caption=result_text, reply_markup=reply_markup, parse_mode=MD)
         except Exception:
-            await query.edit_message_text(text=result_text, reply_markup=reply_markup, parse_mode=MD2)
+            await query.edit_message_text(text=result_text, reply_markup=reply_markup, parse_mode=MD)

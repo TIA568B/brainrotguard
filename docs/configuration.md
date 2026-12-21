@@ -24,11 +24,6 @@ web:
   pin: ${BRG_PIN}        # optional — remove this line to disable PIN
   embed_host: https://www.youtube-nocookie.com  # or https://www.youtube.com — see below
 
-telegram:
-  bot_token: ${BRG_BOT_TOKEN}
-  admin_chat_id: ${BRG_ADMIN_CHAT_ID}
-  # api_url: https://tg-relay.example.com  # optional — custom Telegram Bot API server / relay
-
 youtube:
   search_max_results: 50         # max results per search
   channel_cache_results: 200     # videos to cache per allowed channel
@@ -48,7 +43,7 @@ watch_limits:
 
 Language and time display are configured under the `app:` section:
 
-- `locale` sets the language used by both the web UI and Telegram bot
+- `locale` sets the language used by both the web UI and the Signal bot
 - `time_format` controls how times are rendered in schedules, status messages, and other time-related labels
 
 Supported canonical locales:
@@ -79,7 +74,7 @@ Any other value falls back to the nocookie default. This setting requires v1.32.
 
 ### Category Time Limits
 
-Category limits are managed via Telegram commands, not config files. They're stored in the SQLite database:
+Category limits are managed via bot commands, not config files. They're stored in the SQLite database:
 
 - `/time edu 120` — 120 minutes/day for educational content
 - `/time fun 60` — 60 minutes/day for entertainment content
@@ -88,15 +83,18 @@ Category limits are managed via Telegram commands, not config files. They're sto
 
 When category limits are set, they replace the global `daily_limit_minutes`. When neither category limit is set, the global limit applies as a fallback.
 
-Channels are tagged when allowlisted (`/channel allow @handle edu`) or recategorized later (`/channel cat <name> edu`). Individual videos are tagged during approval (Approve Edu / Approve Fun buttons) or toggled after approval.
+Channels are tagged when allowlisted (`/channel allow @handle edu`) or recategorized later (`/channel cat <name> edu`). Individual videos are tagged during approval (Approve as Educational / Approve as Fun) or toggled after approval.
 
 If you skip `config.yaml` entirely, everything falls back to environment variables:
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `BRG_BOT_TOKEN` | Telegram bot token | *required* |
-| `BRG_ADMIN_CHAT_ID` | Parent's Telegram chat ID | *required* |
-| `BRG_TELEGRAM_API_URL` | Custom Telegram Bot API server root (e.g. `https://tg-relay.example.com`). BrainRotGuard appends `/bot<token>/...` itself, so omit the trailing `/bot` | `https://api.telegram.org` |
+| `BRG_NOTIFY_BACKEND` | `signal` for approvals by Signal, `none` for no chat bot | `signal` |
+| `BRG_SIGNAL_URL` | signal-cli JSON-RPC daemon | `http://signal-cli:8080` |
+| `BRG_SIGNAL_ACCOUNT` | The bot's Signal number (E.164) | — (no bot) |
+| `BRG_SIGNAL_ADMIN` | Comma list of numbers allowed to approve and run commands | the account |
+| `BRG_SIGNAL_GROUP_ID` | Approvals group (base64 id) | — (direct messages) |
+| `BRG_SIGNAL_NAME` | Profile name the bot shows in Signal | `ApprovalBot` |
 | `BRG_WEB_HOST` | Web server bind address | `0.0.0.0` |
 | `BRG_WEB_PORT` | Web server port | `8080` |
 | `BRG_PIN` | Web UI access PIN (empty = no auth) | — |
@@ -104,6 +102,6 @@ If you skip `config.yaml` entirely, everything falls back to environment variabl
 | `BRG_LOCALE` | UI/bot language (`en` or `nb`) | `en` |
 | `BRG_TIME_FORMAT` | Time display format (`locale`, `12h`, `24h`) | `locale` |
 | `BRG_YOUTUBE_MAX_RESULTS` | Max search results | `10` |
-| `BRG_BASE_URL` | LAN URL for Telegram links (e.g. `http://192.168.1.100:8080`) | — |
+| `BRG_BASE_URL` | LAN URL for links in chat messages (e.g. `http://192.168.1.100:8080`) | — |
 | `BRG_EMBED_HOST` | Player iframe origin (`https://www.youtube-nocookie.com` or `https://www.youtube.com`) — see [Player Embed Origin](#player-embed-origin) | `https://www.youtube-nocookie.com` |
 | `BRG_DB_PATH` | SQLite database path | `db/videos.db` |

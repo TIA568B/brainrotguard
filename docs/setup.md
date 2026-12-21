@@ -1,3 +1,5 @@
+> **Out of date:** this fork no longer supports Telegram. Approvals come from ApprovalBot on Signal; set it up with the Signal section of [PROD_RUNBOOK.md](../PROD_RUNBOOK.md). The Docker and device lockdown steps below still apply.
+
 # Setup Guide
 
 Full walkthrough for getting BrainRotGuard running. If you already know your way around Docker and Telegram bots, the [Quick Start in the README](../README.md#quick-start) may be all you need.

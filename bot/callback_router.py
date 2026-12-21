@@ -1,4 +1,4 @@
-"""Declarative callback query dispatch for Telegram inline buttons.
+"""Declarative dispatch for button presses (reply codes on Signal).
 
 Each route declares a prefix, part constraints, type conversions, and the
 handler method name.  The dispatcher matches routes in registration order

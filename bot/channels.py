@@ -3,10 +3,9 @@
 import logging
 from urllib.parse import quote
 
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import ContextTypes
+from bot.ui import Button, Context, Keyboard, Update
 
-from bot.helpers import _md, _answer_bg, _nav_row, _edit_msg, MD2
+from bot.helpers import _md, _answer_bg, _nav_row, _edit_msg, MD
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +16,7 @@ class ChannelMixin:
     _CHANNEL_PAGE_SIZE = 10
     _STARTER_PAGE_SIZE = 10
 
-    async def _cmd_channel(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    async def _cmd_channel(self, update: Update, context: Context) -> None:
         if not self._check_admin(update):
             return
 
@@ -59,11 +58,11 @@ class ChannelMixin:
         pid = getattr(s, 'profile_id', 'default')
         text, markup = self._render_starter_message(store=s, profile_id=pid)
         await update.effective_message.reply_text(
-            text, parse_mode=MD2, reply_markup=markup, disable_web_page_preview=True,
+            text, parse_mode=MD, reply_markup=markup, disable_web_page_preview=True,
         )
 
     def _render_starter_message(self, page: int = 0, store=None, profile_id: str = "default",
-                                onboard: bool = False, onboard_name: str = "") -> tuple[str, InlineKeyboardMarkup | None]:
+                                onboard: bool = False, onboard_name: str = "") -> tuple[str, Keyboard | None]:
         """Build starter channels message with per-channel Import buttons and pagination."""
         s = store or self.video_store
         existing = s.get_channel_handles_set()
@@ -96,7 +95,7 @@ class ChannelMixin:
                 lines.append(f"\u2705 _{self.tr('imported')}_\n")
             else:
                 lines.append("")
-                buttons.append([InlineKeyboardButton(
+                buttons.append([Button(
                     self.tr("Import: {name}", name=name), callback_data=f"starter_import:{profile_id}:{idx}",
                 )])
 
@@ -105,8 +104,8 @@ class ChannelMixin:
         if nav:
             buttons.append(nav)
         if onboard:
-            buttons.append([InlineKeyboardButton(f"\u2190 {self.tr('Back to Setup')}", callback_data="onboard_chan_back")])
-        markup = InlineKeyboardMarkup(buttons) if buttons else None
+            buttons.append([Button(f"\u2190 {self.tr('Back to Setup')}", callback_data="onboard_chan_back")])
+        markup = Keyboard(buttons) if buttons else None
         return _md("\n".join(lines)), markup
 
     def _is_onboard_active(self, chat_id: int) -> bool:
@@ -255,7 +254,7 @@ class ChannelMixin:
             return
         cat = args[-1].lower()
         if cat not in ("edu", "fun"):
-            await update.effective_message.reply_text(self.tr("Category must be edu (Educational) or fun (Entertainment)."))
+            await update.effective_message.reply_text(self.tr("Category must be edu (Educational) or fun (Fun)."))
             return
         raw = " ".join(args[:-1])
         channel = s.resolve_channel_name(raw) or raw
@@ -267,7 +266,7 @@ class ChannelMixin:
                 await update.effective_message.reply_text(
                     self.tr("**{channel}** is blocked, not allowed\\. Unblock it first, then allow with a category\\.",
                             channel=channel),
-                    parse_mode=MD2,
+                    parse_mode=MD,
                 )
             else:
                 await update.effective_message.reply_text(self.tr("Channel not in allowlist: {channel}. Use /channel to see all channels.", channel=raw))
@@ -286,14 +285,14 @@ class ChannelMixin:
             await update.effective_message.reply_text(
                 self.tr("**{channel}** -> {category}\nExisting videos from this channel updated too.",
                         channel=channel, category=cat_label),
-                parse_mode=MD2,
+                parse_mode=MD,
             )
         else:
             await update.effective_message.reply_text(self.tr("Channel not in list: {channel}. Use /channel to see all channels.", channel=raw))
 
     # --- Channel list rendering + callbacks ---
 
-    def _render_channel_menu(self, store=None, profile_id: str = "default") -> tuple[str, InlineKeyboardMarkup | None]:
+    def _render_channel_menu(self, store=None, profile_id: str = "default") -> tuple[str, Keyboard | None]:
         """Build the channel menu with Allowed/Blocked buttons and summary stats."""
         s = store or self.video_store
         allowed = s.get_channels_with_ids("allowed")
@@ -322,16 +321,16 @@ class ChannelMixin:
         text = _md("\n".join(lines))
         row = []
         if allowed:
-            row.append(InlineKeyboardButton(
+            row.append(Button(
                 self.tr("Allowed ({count})", count=len(allowed)), callback_data=f"chan_filter:{profile_id}:allowed",
             ))
         if blocked:
-            row.append(InlineKeyboardButton(
+            row.append(Button(
                 self.tr("Blocked ({count})", count=len(blocked)), callback_data=f"chan_filter:{profile_id}:blocked",
             ))
-        return text, InlineKeyboardMarkup([row]) if row else None
+        return text, Keyboard([row]) if row else None
 
-    def _render_channel_page(self, status: str, page: int = 0, store=None, profile_id: str = "default") -> tuple[str, InlineKeyboardMarkup | None]:
+    def _render_channel_page(self, status: str, page: int = 0, store=None, profile_id: str = "default") -> tuple[str, Keyboard | None]:
         """Build text + inline buttons for a page of the channel list filtered by status."""
         s = store or self.video_store
         entries = s.get_channels_with_ids(status)
@@ -359,11 +358,11 @@ class ChannelMixin:
             lines.append(f"  [{ch}]({url}){handle_tag}{cat_tag}")
             btn_label = self.tr("Unallow: {name}", name=ch) if status == "allowed" else self.tr("Unblock: {name}", name=ch)
             btn_action = "unallow" if status == "allowed" else "unblock"
-            # Telegram enforces 64-byte limit on callback_data; truncate channel name
+            # Keep callback_data short (reply codes store it); truncate channel name
             prefix = f"{btn_action}:{profile_id}:"
             max_ch_bytes = 64 - len(prefix.encode("utf-8"))
             ch_cb = ch.encode("utf-8")[:max_ch_bytes].decode("utf-8", errors="ignore")
-            buttons.append([InlineKeyboardButton(
+            buttons.append([Button(
                 btn_label, callback_data=f"{prefix}{ch_cb}"
             )])
 
@@ -372,10 +371,10 @@ class ChannelMixin:
         if nav:
             buttons.append(nav)
         # Back to menu
-        buttons.append([InlineKeyboardButton(f"\U0001f4cb {self.tr('Channels')}", callback_data=f"chan_menu:{profile_id}")])
+        buttons.append([Button(f"\U0001f4cb {self.tr('Channels')}", callback_data=f"chan_menu:{profile_id}")])
 
         text = _md("\n".join(lines))
-        markup = InlineKeyboardMarkup(buttons) if buttons else None
+        markup = Keyboard(buttons) if buttons else None
         return text, markup
 
     async def _channel_list(self, update: Update, store=None) -> None:
@@ -383,7 +382,7 @@ class ChannelMixin:
         pid = getattr(s, 'profile_id', 'default')
         text, markup = self._render_channel_menu(store=s, profile_id=pid)
         await update.effective_message.reply_text(
-            text, parse_mode=MD2, disable_web_page_preview=True,
+            text, parse_mode=MD, disable_web_page_preview=True,
             reply_markup=markup,
         )
 

@@ -77,11 +77,11 @@ def category_label(category: str, locale: str | None, short: bool = False) -> st
     """Return localized category label."""
     if short:
         if category == "edu":
-            return t(locale, "Edu")
+            return t(locale, "Educational")
         return t(locale, "Fun")
     if category == "edu":
         return t(locale, "Educational")
-    return t(locale, "Entertainment")
+    return t(locale, "Fun")
 
 
 def day_label(day: str, locale: str | None, short: bool = False) -> str:

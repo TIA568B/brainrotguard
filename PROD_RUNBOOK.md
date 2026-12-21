@@ -27,20 +27,14 @@ Undo: `tailscale serve --https=10000 off`. The existing serve entries on `:443` 
 
 - File: `/home/dc/KidSafe/prod/.env`, mode 600, gitignored. Template: `prod/.env.example`.
 - `BRG_SESSION_SECRET` was generated at install (`secrets.token_hex(32)`). Changing it logs everyone out.
-- **Telegram (not set yet):** put the bot token in `BRG_BOT_TOKEN=` and your chat id in `BRG_ADMIN_CHAT_ID=` in `prod/.env`, then recreate the container:
-
-  ```
-  cd /home/dc/KidSafe && bash -c 'source prod/lib.sh; DC up -d'
-  ```
-
-  Without them the web app and toddler view work, but there are no approvals, PIN commands or alerts in Telegram.
-- `BRG_BASE_URL` is already the tailnet URL above, so Telegram links will open it.
+- **Signal:** the bot's account, admin numbers and group are in `prod/.env`; see the Signal section below. Without them the web app and toddler view work, but there are no approvals, PIN commands or alerts.
+- `BRG_BASE_URL` is already the tailnet URL above, so links in the bot's messages open it.
 
 ## Profiles, PIN and the toddler view
 
 - First start created one profile, `default`, with no PIN, in toddler mode (`BRG_TODDLER_PROFILES=default`), gate level 1. No child data was entered.
-- **Parent PIN:** not set yet. The app's normal way to set it is Telegram: `/child pin Default 1234` (stored as a scrypt hash). It needs the bot token first. `BRG_PIN` in `.env` only applies when the DB is empty on first start, so it does nothing now.
-- Toddler controls (Telegram): `/child toddler <name> on|off`, `/child gate <name> <1-5>`. Env `BRG_GATE_LEVEL=N` raises the minimum level for every profile.
+- **Parent PIN:** not set yet. The app's normal way to set it is the bot: `/child pin Default 1234` (stored as a scrypt hash). `BRG_PIN` in `.env` only applies when the DB is empty on first start, so it does nothing now.
+- Toddler controls (bot commands): `/child toddler <name> on|off`, `/child gate <name> <1-5>`. Env `BRG_GATE_LEVEL=N` raises the minimum level for every profile.
 - Add a child: `/child add <name> [pin]`, then `/child toddler <name> on`.
 
 ## Daily use
@@ -83,7 +77,7 @@ A DB schema change is not rolled back by step 6: restore the step-1 backup with 
 ### Update from chat (`/update`)
 The bot runs inside `kidsafe-prod`, which has no Docker and is itself replaced by the update, so it does not run `update.sh` itself:
 
-1. `/update` (admins only, Signal or Telegram) writes `prod/requests/update.request`. The folder is mounted in the container at `/app/requests` (`BRG_UPDATE_DIR`).
+1. `/update` (admins only) writes `prod/requests/update.request`. The folder is mounted in the container at `/app/requests` (`BRG_UPDATE_DIR`).
 2. `prod/update_runner.sh` on the host, run every minute, finds the request and runs `prod/update.sh`. The log goes to `prod/logs/update-<stamp>.log`; the newest 20 are kept.
 3. The runner writes `prod/requests/update.result`: ok, gate (scans found critical or high findings), rolled_back, or failed, plus the last 15 log lines.
 4. The bot sends that to the admin chat within 20 s, including after the restart, then deletes it.
@@ -125,10 +119,9 @@ These jobs are owned by Riker's main thread. Manage them there or with `kirocrew
 
 ## Not done
 
-- Telegram token, chat id and parent PIN: waiting for you (see Secrets).
+- Parent PIN: waiting for you (see Profiles).
 - Not tried on the real tablet. Open the URL on the tablet with Tailscale signed in, then "Add to Home screen".
 - No off-machine backup copy.
-- No alert channel other than the dashboard bell (Telegram is not set up yet).
 - The DAST cron still scans staging only. Prod was never scanned actively, on purpose.
 - Gate state is in memory: a container restart only makes the child see a new problem.
 
@@ -173,7 +166,7 @@ The gate behaviour was tested on a scratch clone with fake upstream commits. A r
 
 ## Signal (approvals and admin), branch `kidsafe-signal`
 
-Signal replaces Telegram as the default chat backend (`BRG_NOTIFY_BACKEND=signal`; `telegram` and `none` also work). With no Signal account configured, the app runs normally and simply sends no approvals.
+Signal is the only chat backend (`BRG_NOTIFY_BACKEND=signal`, or `none` for no bot). Telegram support was removed on 2026-12-21; `BRG_BOT_TOKEN` and `BRG_ADMIN_CHAT_ID` in `prod/.env` are now ignored and can be deleted. With no Signal account configured, the app runs normally and simply sends no approvals.
 
 | Part | Value |
 |---|---|
@@ -183,7 +176,7 @@ Signal replaces Telegram as the default chat backend (`BRG_NOTIFY_BACKEND=signal
 | API | JSON-RPC over HTTP `http://signal-cli:8080`. It has NO authentication, so it is only on network `kidsafe-prod-signal-int` (internal, no internet) together with the app. There is no published port. signal-cli reaches Signal through `kidsafe-prod-signal-egress`. |
 | Data | volume `kidsafe-prod-signal` (Signal account keys, folder mode 700). Never print it, copy it or commit it. |
 | Backup | `prod/backup.sh` stops signal-cli for a few seconds and writes `prod/backups/signal-<stamp>.tgz` (mode 600, newest 14 kept). Encrypt any copy that leaves this machine. |
-| Env (`prod/.env`) | `BRG_SIGNAL_ACCOUNT` = linked account number (E.164). `BRG_SIGNAL_ADMIN` = comma list of numbers allowed to approve and run commands (default: the account). |
+| Env (`prod/.env`) | `BRG_SIGNAL_ACCOUNT` = linked account number (E.164). `BRG_SIGNAL_ADMIN` = comma list of numbers allowed to approve and run commands (default: the account). `BRG_SIGNAL_NAME` = the profile name chats show (default `ApprovalBot`; set once at startup, and again only when it changes). |
 
 ### Setup with a separate KidSafe number (chosen): register, then make the approvals group
 KidSafe has its own number, `+44KIDSAFE_NUMBER`. It must be able to receive an SMS or a voice call. Registration runs through the running daemon's JSON-RPC (`register` and `verify` in multi-account mode). This is the safe way: the daemon is the only process that uses its data folder, and the new account is picked up without a restart. The captcha link and the SMS code are secrets: the scripts read them hidden from stdin, and they are never in argv, env, files, logs or shell history.
@@ -225,7 +218,7 @@ KidSafe has its own number, `+44KIDSAFE_NUMBER`. It must be able to receive an S
   - `A 12` approves (Fun), `E 12` approves (Edu), `D 12` denies, `B 12` blocks the channel;
   - `12 4` picks option 4 of message #12.
   - Either parent can answer. A code works once (the other parent gets "used/expired"), and it expires after 24 h.
-- All Telegram commands work the same way in the group, for example `/pending`, `/child toddler Kid on`, `/child gate Kid 2`, `/child pin Kid 1234` and `/time`.
+- All bot commands work in the group, for example `/pending`, `/child toddler Kid on`, `/child gate Kid 2`, `/child pin Kid 1234` and `/time`.
 - Accepted only when BOTH are true: the message is in the approvals group (or is a direct message to KidSafe), AND the sender is in `BRG_SIGNAL_ADMIN`. A stranger added to the group, every other group, and all other senders are ignored and never logged.
 - Direct messages from an allow-listed admin also work, and answers go back to that DM. This is a fallback if the group breaks.
 - Duplicate or old (over 10 min) messages are dropped, and each sender is limited to 20 messages a minute.
