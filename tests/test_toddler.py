@@ -210,3 +210,85 @@ def test_settings_page_shows_level(store, monkeypatch):
     c = _client(store)
     _open_gate(c)
     assert "2 / 5" in c.get("/toddler/settings").text
+
+
+# --- player and home grid ---
+
+def _add_videos(store, n=6, channels=("A", "B")):
+    ids = []
+    for i in range(n):
+        vid = f"tod{i:08d}"
+        store.add_video(vid, f"Video {i}", channels[i % len(channels)],
+                        thumbnail_url=f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                        duration=120, profile_id="kid")
+        store.update_status(vid, "approved", profile_id="kid")
+        ids.append(vid)
+    return ids
+
+
+def test_home_lists_all_videos_as_cards(store):
+    ids = _add_videos(store, n=12)
+    html = _client(store).get("/toddler").text
+    assert html.count('class="tcard') == 12
+    assert all(f"/watch/{vid}" in html for vid in ids)
+    assert html.count('loading="lazy"') == 4          # the first 8 load straight away
+    assert "?page=" not in html
+
+
+def test_toddler_watch_uses_toddler_player_with_suggestions(store):
+    ids = _add_videos(store)
+    r = _client(store).get(f"/watch/{ids[0]}")
+    assert r.status_code == 200
+    assert 'id="tplayer"' in r.text and "controls=0" in r.text and 'id="tp-seek"' in r.text
+    next_block = r.text.split('class="tp-next"', 1)[1].split("</div>", 1)[0]
+    shown = re.findall(r'href="/watch/([^"]+)"', next_block)
+    assert len(shown) == 4 and ids[0] not in shown and len(set(shown)) == 4
+    assert 'href="/toddler"' in r.text
+
+
+def test_parent_with_open_gate_gets_regular_player(store):
+    ids = _add_videos(store)
+    c = _client(store)
+    _open_gate(c)
+    html = c.get(f"/watch/{ids[0]}").text
+    assert 'id="tplayer"' not in html and 'id="ytplayer"' in html
+
+
+def test_toddler_watch_out_of_time_goes_home(store):
+    from data.child_store import ChildStore
+    ids = _add_videos(store)
+    cs = ChildStore(store, "kid")
+    cs.set_setting("daily_limit_minutes", "1")
+    store.record_watch_seconds(ids[1], 90, profile_id="kid")
+    c = _client(store)
+    r = c.get(f"/watch/{ids[0]}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/toddler"
+    assert 'class="tsleep"' in c.get("/toddler").text
+
+
+def test_spent_category_is_hidden_from_home(store):
+    from data.child_store import ChildStore
+    ids = _add_videos(store, n=4)
+    cs = ChildStore(store, "kid")
+    for i, vid in enumerate(ids):
+        store.set_video_category(vid, "edu" if i % 2 else "fun", profile_id="kid")
+    cs.set_setting("fun_limit_minutes", "1")
+    cs.set_setting("edu_limit_minutes", "30")
+    store.record_watch_seconds(ids[0], 90, profile_id="kid")      # fun budget used up
+    html = _client(store).get("/toddler").text
+    assert f"/watch/{ids[1]}" in html and f"/watch/{ids[3]}" in html
+    assert f"/watch/{ids[0]}" not in html and f"/watch/{ids[2]}" not in html
+
+
+def test_pick_suggestions_prefers_same_channel_and_skips_current():
+    from web.routers.toddler import pick_suggestions
+    cur = {"video_id": "cur", "channel_name": "A"}
+    videos = [cur] + [{"video_id": f"a{i}", "channel_name": "A"} for i in range(3)] \
+        + [{"video_id": f"b{i}", "channel_name": "B"} for i in range(5)]
+    for _ in range(20):
+        picks = pick_suggestions(videos, cur)
+        ids = [v["video_id"] for v in picks]
+        assert len(ids) == 4 and "cur" not in ids and len(set(ids)) == 4
+        assert sum(i.startswith("a") for i in ids) == 2
+    few = pick_suggestions([cur, {"video_id": "a0", "channel_name": "A"}], cur)
+    assert [v["video_id"] for v in few] == ["a0"]

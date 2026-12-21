@@ -100,3 +100,17 @@ Signal replaces Telegram for approvals and admin commands.
   - Smoke over the tailnet URL: toddler 200; a wrong gate answer was rejected and settings stayed locked; both right answers opened settings.
   - Rollback tested both ways.
 - Not done: registration, group creation and a real message round trip. These wait for the captcha, the SMS code and the two admin numbers.
+
+# Toddler player and home grid
+
+- `/toddler` home: every playable video (up to 120) in one scrolling grid of 16:9 cards with rounded corners and a colored ring. The page arrows are gone. Cards show a red bar for how much has been watched. Thumbnails after the first 8 load lazily. Columns: 3 in landscape (4 at 1500px and wider), 2 in portrait, 1 on a narrow phone. The gear sits at the top right.
+- Videos in a category whose daily budget is used up are left off the home grid, so a tap never lands on a time's-up page. With nothing left to play, home shows the sleep screen.
+- `/watch/<id>` for a locked toddler session now renders `toddler_watch.html` instead of the regular watch page:
+  - YouTube's own controls are off (`controls=0`, `disablekb=1`, `fs=0`). A layer over the video takes taps: tap to pause, tap to play. It also stops taps reaching YouTube's links.
+  - Paused or finished: a large play (or replay) button, a scrub bar with a big thumb, a home button, and 4 other videos along the bottom, two from the same channel when there are any.
+  - Until playback has started once, taps go to the video itself, because iPad needs the first tap inside the player.
+  - Time's up or outside hours: the toddler is sent to `/toddler` (sleep screen) instead of the time's-up page. Time running out mid-video shows the sleep screen, then goes home after 4 seconds.
+  - Watch time is reported every 10 seconds of play, on pause, and on leaving the page. It counts even with no limit set. Reports are held back rather than sent within 8 seconds of the previous one, which the server would ignore. The resume position is shared with the regular watch page.
+- A parent who has passed the gate still gets the regular watch page.
+- Tests: 6 new in `tests/test_toddler.py` (home cards and lazy loading, toddler player and suggestions, parent gets the regular player, out of time goes home, a spent category is hidden, suggestion picking).
+- Checked in a desktop browser at tablet sizes, landscape and portrait, with a stand-in for the YouTube player: play, tap to pause, suggestions, scrubbing, replay at the end, home button, and time running out. Not checked: real YouTube playback or a real iPad or Android tablet.

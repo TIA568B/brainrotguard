@@ -1,6 +1,6 @@
 """Toddler tablet view (ages 2-4) and its parent gate (maths + language problem)."""
 
-import math
+import random
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -8,11 +8,47 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from web import gate
 from web.cache import build_catalog
 from web.deps import get_child_store
-from web.helpers import base_ctx, get_csrf_token, get_time_limit_info, get_schedule_info, validate_csrf
+from web.helpers import (base_ctx, get_category_time_info, get_csrf_token, get_schedule_info,
+                         get_time_limit_info, validate_csrf)
 from web.shared import limiter, templates
 
 router = APIRouter()
-PAGE_SIZE = 8
+MAX_TILES = 120      # the home grid scrolls; thumbnails load lazily
+SUGGESTIONS = 4
+
+
+def playable_videos(state, cs) -> tuple[list[dict], bool]:
+    """Catalog videos the child may start right now, and whether it is bedtime (nothing may play).
+
+    Videos in a category whose daily budget is used up are left out, so a tap never
+    lands on a time's-up page.
+    """
+    wl = state.wl_config
+    time_info = get_time_limit_info(store=cs, wl_cfg=wl)
+    schedule = get_schedule_info(store=cs, wl_cfg=wl)
+    if (time_info and time_info["exceeded"]) or (schedule and not schedule["allowed"]):
+        return [], True
+    videos = [v for v in build_catalog(state, profile_id=cs.profile_id) if v.get("video_id")]
+    cat_info = get_category_time_info(store=cs, wl_cfg=wl)
+    if cat_info:
+        spent = {c for c, info in cat_info["categories"].items() if info["exceeded"]}
+        if spent:
+            videos = [v for v in videos if (v.get("category") or "fun") not in spent]
+            if not videos:
+                return [], True
+    return videos, False
+
+
+def pick_suggestions(videos: list[dict], current: dict, n: int = SUGGESTIONS) -> list[dict]:
+    """Up to n other videos: two from the same channel when there are any, the rest from elsewhere."""
+    pool = [v for v in videos if v.get("video_id") and v["video_id"] != current.get("video_id")]
+    same = [v for v in pool if v.get("channel_name") == current.get("channel_name")]
+    other = [v for v in pool if v.get("channel_name") != current.get("channel_name")]
+    random.shuffle(same)
+    random.shuffle(other)
+    picks = same[:2] + other[:n - min(2, len(same))]
+    picks += same[2:2 + n - len(picks)]
+    return picks[:n]
 
 
 def _profile(request: Request):
@@ -26,25 +62,15 @@ def _locked(request: Request) -> bool:
 
 
 @router.get("/toddler", response_class=HTMLResponse)
-async def toddler_home(request: Request, page: int = 0):
+async def toddler_home(request: Request):
     profile = _profile(request)
     if not profile or not profile.get("toddler_mode"):
         return RedirectResponse(url="/", status_code=303)
-    state = request.app.state
-    cs = get_child_store(request)
-    videos = [v for v in build_catalog(state, profile_id=cs.profile_id) if v.get("video_id")]
-    pages = max(1, math.ceil(len(videos) / PAGE_SIZE))
-    page = max(0, min(page, pages - 1))
-    time_info = get_time_limit_info(store=cs, wl_cfg=state.wl_config)
-    schedule = get_schedule_info(store=cs, wl_cfg=state.wl_config)
-    asleep = bool((time_info and time_info["exceeded"]) or (schedule and not schedule["allowed"]))
+    videos, asleep = playable_videos(request.app.state, get_child_store(request))
     return templates.TemplateResponse(request, "toddler_home.html", {
         **base_ctx(request),
-        "videos": [] if asleep else videos[page * PAGE_SIZE:(page + 1) * PAGE_SIZE],
+        "videos": videos[:MAX_TILES],
         "asleep": asleep,
-        "page": page,
-        "has_prev": page > 0,
-        "has_next": page < pages - 1,
         "gate_open": gate.gate_is_open(request.session),
     })
 

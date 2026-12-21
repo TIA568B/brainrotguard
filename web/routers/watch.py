@@ -15,6 +15,8 @@ from web.helpers import (
     get_schedule_info, get_next_start_time,
 )
 from web.cache import invalidate_catalog_cache
+from web.gate import is_toddler_locked
+from web.routers.toddler import pick_suggestions, playable_videos
 from i18n import category_label
 
 router = APIRouter()
@@ -84,6 +86,16 @@ async def watch_video(request: Request, video_id: str):
     if not video or video["status"] != "approved":
         return RedirectResponse(url="/", status_code=303)
 
+    vs = state.video_store
+    child_id = request.session.get("child_id")
+    toddler = is_toddler_locked(request.session, vs.get_profile(child_id) if (vs and child_id) else None)
+
+    def blocked(template: str, ctx: dict):
+        # A toddler never sees the time's-up or outside-hours pages; their home shows bedtime instead.
+        if toddler:
+            return RedirectResponse(url="/toddler", status_code=303)
+        return templates.TemplateResponse(request, template, ctx)
+
     video_cat = resolve_video_category(video, store=cs)
     locale = getattr(request.app.state, "locale", "en")
     cat_label = category_label(video_cat, locale)
@@ -98,7 +110,7 @@ async def watch_video(request: Request, video_id: str):
                 if not info["exceeded"] and c != video_cat:
                     c_label = category_label(c, locale)
                     available.append({"name": c, "label": c_label, "remaining_min": info["remaining_min"]})
-            return templates.TemplateResponse(request, "timesup.html", {
+            return blocked("timesup.html", {
                 **base,
                 "time_info": cat_budget,
                 "category": cat_label,
@@ -110,7 +122,7 @@ async def watch_video(request: Request, video_id: str):
     else:
         time_info = get_time_limit_info(store=cs, wl_cfg=wl_cfg)
         if time_info and time_info["exceeded"]:
-            return templates.TemplateResponse(request, "timesup.html", {
+            return blocked("timesup.html", {
                 **base,
                 "time_info": time_info,
                 "next_start": get_next_start_time(store=cs, wl_cfg=wl_cfg),
@@ -118,13 +130,23 @@ async def watch_video(request: Request, video_id: str):
 
     schedule_info = get_schedule_info(store=cs, wl_cfg=wl_cfg)
     if schedule_info and not schedule_info["allowed"]:
-        return templates.TemplateResponse(request, "outsidehours.html", {
+        return blocked("outsidehours.html", {
             **base,
             "schedule_info": schedule_info,
         })
 
     cs.record_view(video_id)
     request.session["watching"] = video_id
+
+    if toddler:
+        videos, _ = playable_videos(state, cs)
+        return templates.TemplateResponse(request, "toddler_watch.html", {
+            **base,
+            "video": video,
+            "time_info": time_info,
+            "suggestions": pick_suggestions(videos, video),
+            "profile_id": cs.profile_id,
+        })
 
     return templates.TemplateResponse(request, "watch.html", {
         **base,

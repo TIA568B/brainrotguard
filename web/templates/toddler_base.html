@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="/static/toddler.css">
     <script src="/static/csp-compat.js"></script>
 </head>
-<body class="toddler">
+<body class="{% block body_class %}toddler{% endblock %}">
 {% block content %}{% endblock %}
 </body>
 </html>
