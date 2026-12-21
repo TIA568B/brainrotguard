@@ -88,7 +88,7 @@ class ApprovalMixin:
                 Button(self.tr("Block the channel"), callback_data=f"blockchan:{pid}:{video_id}"),
             ],
         ])
-        keyboard = Keyboard(buttons)
+        keyboard = Keyboard(buttons, question=title)
 
         try:
             # Try to send with thumbnail (only fetch from known YouTube CDN domains)

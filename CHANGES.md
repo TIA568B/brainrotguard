@@ -259,3 +259,10 @@ The user's commit 62761ae (one player for the whole visit) replaces the `/toddle
 - The logo is read from the channel page yt-dlp already fetches for the channel cache (`channel_avatar()` in `youtube/extractor.py`: the "avatar_uncropped" thumbnail, else the largest square one, resized to 240 px). Only https URLs on `yt3.googleusercontent.com` / `yt3.ggpht.com` are used; both hosts were added to the CSP `img-src`.
 - Channels found only through the search fallback (no channel id) have no logo.
 - Tests: `test_channels_carry_the_channel_logo`, `test_channel_avatar_from_channel_page` in `tests/test_toddler.py`.
+
+## Choices as Signal polls
+
+- Every bot menu with 2 to 10 choices now comes as a one-answer Signal poll under the message (the approval request's poll question is the video title). Tapping an option does what the reply code did; the first vote decides, the bot closes the poll, edits the message to show the outcome and sends the next choices as a new poll.
+- Only votes from `BRG_SIGNAL_ADMIN` numbers count, in the chat the poll was sent to (the group, a direct message, or the linked phone's own votes); votes on polls the bot did not create, cleared votes and votes on closed polls are ignored.
+- Menus with one choice or more than 10 keep reply codes. If creating a poll fails, the codes are sent instead. `BRG_SIGNAL_POLLS=0` turns polls off.
+- Code: `bot/signal_bot.py` (`extract_admin_vote`, `ReplyCodes.set_poll`/`resolve_vote`, `SignalBot.dispatch_vote`), `Keyboard.question` in `bot/ui.py`. Tests: the poll tests at the end of `tests/test_signal_bot.py`.

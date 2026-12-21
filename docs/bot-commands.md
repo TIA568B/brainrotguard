@@ -2,7 +2,7 @@
 
 ApprovalBot is the Signal account that sends you video requests. Send these commands in the approvals group, or in a direct message to ApprovalBot, from a number listed in `BRG_SIGNAL_ADMIN`.
 
-Signal has no buttons, so every choice comes with a short reply code. Reply with the code, for example `A 12`, to pick that option. Each code works once and expires after a day.
+Signal has no buttons, so choices come as a **poll** under the message: tap an option to pick it. The first vote decides, the poll then closes, and the message is edited to show what happened. Menus with one choice, or more than 10, use short reply codes instead: reply with the code, for example `R 12`. Codes work once and expire after a day. If polls cannot be sent (or `BRG_SIGNAL_POLLS=0`), every menu uses codes.
 
 ## Getting Started
 
@@ -31,7 +31,7 @@ When a child requests a video from a non-allowlisted channel, you get a Signal m
 
 ### Approval choices
 
-Each request lists these choices, each with its reply code:
+Each request comes with a poll of these choices (the codes in brackets are used only when polls are off):
 
 - **Approve as Educational** (`E 12`) / **Approve as Fun** (`A 12`): approve the video and tag it
 - **Deny** (`D 12`): reject the video

@@ -1,6 +1,6 @@
 """The small message model the command handlers build, and the Signal backend renders.
 
-Buttons become numbered reply codes in Signal (see bot/signal_bot.py ReplyCodes).
+On Signal, buttons become a poll (2 to 10 choices) or numbered reply codes (see bot/signal_bot.py).
 """
 
 from dataclasses import dataclass, field
@@ -25,6 +25,7 @@ class Button:
 @dataclass
 class Keyboard:
     inline_keyboard: list[list[Button]] = field(default_factory=list)
+    question: str = ""      # the poll question on Signal (default: the message's first line)
 
 
 @dataclass
