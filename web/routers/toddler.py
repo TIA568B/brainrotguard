@@ -2,35 +2,53 @@
 
 import random
 
-from fastapi import APIRouter, Form, Header, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from web import gate
 from web.cache import build_catalog
 from web.deps import get_child_store
-from web.helpers import (VIDEO_ID_RE, base_ctx, get_csrf_token, get_time_limit_info, get_schedule_info,
-                         get_category_time_info, resolve_video_category, validate_csrf)
+from web.helpers import (VIDEO_ID_RE, base_ctx, get_category_time_info, get_csrf_token, get_schedule_info,
+                         get_time_limit_info, resolve_video_category, validate_csrf)
 from web.shared import limiter, templates
 
 router = APIRouter()
-PAGE_SIZE = 8       # tiles per page: 4 columns x 2 rows landscape, 2 x 4 portrait
-MAX_PAGES = 6       # the home screen never shows more than this many pages
-END_SCREEN_SIZE = 6   # videos offered when playback ends
-_SEED_MAX = 2**31
-_rng = random.SystemRandom()  # nosec B311 - tests replace this to fix the end-screen pick
+MAX_TILES = 120      # the home grid scrolls; thumbnails load lazily
+SUGGESTIONS = 4
 
 
-def _new_seed() -> int:
-    """A fresh shuffle seed per load. Tests replace this to get a fixed order."""
-    return random.SystemRandom().randrange(_SEED_MAX)  # nosec B311
+def playable_videos(state, cs) -> tuple[list[dict], bool]:
+    """Catalog videos the child may start right now, and whether it is bedtime (nothing may play).
+
+    Videos in a category whose daily budget is used up are left out, so a tap never
+    lands on a time's-up page.
+    """
+    wl = state.wl_config
+    time_info = get_time_limit_info(store=cs, wl_cfg=wl)
+    schedule = get_schedule_info(store=cs, wl_cfg=wl)
+    if (time_info and time_info["exceeded"]) or (schedule and not schedule["allowed"]):
+        return [], True
+    videos = [v for v in build_catalog(state, profile_id=cs.profile_id) if v.get("video_id")]
+    cat_info = get_category_time_info(store=cs, wl_cfg=wl)
+    if cat_info:
+        spent = {c for c, info in cat_info["categories"].items() if info["exceeded"]}
+        if spent:
+            videos = [v for v in videos if (v.get("category") or "fun") not in spent]
+            if not videos:
+                return [], True
+    return videos, False
 
 
-def shuffled_pages(videos: list, seed: int) -> list[list]:
-    """Shuffle with `seed`, cap at MAX_PAGES x PAGE_SIZE, split into pages. Empty list if no videos."""
-    order = list(videos)
-    random.Random(seed).shuffle(order)  # nosec B311 - display order only
-    order = order[:MAX_PAGES * PAGE_SIZE]
-    return [order[i:i + PAGE_SIZE] for i in range(0, len(order), PAGE_SIZE)]
+def pick_suggestions(videos: list[dict], current: dict, n: int = SUGGESTIONS) -> list[dict]:
+    """Up to n other videos: two from the same channel when there are any, the rest from elsewhere."""
+    pool = [v for v in videos if v.get("video_id") and v["video_id"] != current.get("video_id")]
+    same = [v for v in pool if v.get("channel_name") == current.get("channel_name")]
+    other = [v for v in pool if v.get("channel_name") != current.get("channel_name")]
+    random.shuffle(same)
+    random.shuffle(other)
+    picks = same[:2] + other[:n - min(2, len(same))]
+    picks += same[2:2 + n - len(picks)]
+    return picks[:n]
 
 
 def _profile(request: Request):
@@ -44,35 +62,17 @@ def _locked(request: Request) -> bool:
 
 
 @router.get("/toddler", response_class=HTMLResponse)
-async def toddler_home(request: Request, page: int = 0, seed: int | None = None):
+async def toddler_home(request: Request):
     profile = _profile(request)
     if not profile or not profile.get("toddler_mode"):
         return RedirectResponse(url="/", status_code=303)
-    state = request.app.state
-    cs = get_child_store(request)
-    videos = [v for v in build_catalog(state, profile_id=cs.profile_id) if v.get("video_id")]
-    # A load without a seed gets a new random order. The seed in the arrow links keeps that order
-    # when JavaScript is off and the child moves to another page.
-    if seed is None or not 0 <= seed < _SEED_MAX:
-        seed = _new_seed()
-    pages = shuffled_pages(videos, seed)
-    page = max(0, min(page, max(len(pages) - 1, 0)))
-    time_info = get_time_limit_info(store=cs, wl_cfg=state.wl_config)
-    schedule = get_schedule_info(store=cs, wl_cfg=state.wl_config)
-    asleep = bool((time_info and time_info["exceeded"]) or (schedule and not schedule["allowed"]))
+    videos, asleep = playable_videos(request.app.state, get_child_store(request))
     return templates.TemplateResponse(request, "toddler_home.html", {
         **base_ctx(request),
-        "pages": [] if asleep else pages,
+        "videos": videos[:MAX_TILES],
         "asleep": asleep,
-        "page": page,
-        "seed": seed,
         "gate_open": gate.gate_is_open(request.session),
-        **_player_ctx(request),
     })
-
-
-def _player_ctx(request: Request) -> dict:
-    return {"csrf_token": get_csrf_token(request), "autoplay_id": ""}
 
 
 def _approved(request: Request, cs) -> list[dict]:
@@ -118,7 +118,10 @@ def _playable(request: Request, video_id: str):
 
 @router.get("/toddler/play/{video_id}", response_class=HTMLResponse)
 async def toddler_play(request: Request, video_id: str):
-    """Full-screen toddler player as a page (deep link, reload, no-JS fallback). The home opens it as an overlay."""
+    """The toddler player. Only this profile's approved videos play, and only inside the allowed hours and budgets.
+
+    It lives under /toddler/ (the one prefix a locked session may reach); the normal /watch page stays behind the gate.
+    """
     profile = _profile(request)
     if not profile or not profile.get("toddler_mode"):
         return RedirectResponse(url="/", status_code=303)
@@ -126,38 +129,16 @@ async def toddler_play(request: Request, video_id: str):
     if not ok:
         return RedirectResponse(url="/toddler", status_code=303)
     cs, video = ok
+    videos, _ = playable_videos(request.app.state, cs)
     cs.record_view(video_id)
     request.session["watching"] = video_id
-    return templates.TemplateResponse(request, "toddler_play.html", {
-        **base_ctx(request), **_player_ctx(request), "autoplay_id": video_id,
+    return templates.TemplateResponse(request, "toddler_watch.html", {
+        **base_ctx(request),
+        "video": video,
+        "time_info": get_time_limit_info(store=cs, wl_cfg=request.app.state.wl_config),
+        "suggestions": pick_suggestions(videos, video),
+        "profile_id": cs.profile_id,
     })
-
-
-@router.post("/toddler/api/play/{video_id}")
-async def toddler_play_register(request: Request, video_id: str, x_csrf_token: str = Header("")):
-    """The overlay calls this when a tile is tapped: checks limits, counts the view, lets heartbeats through."""
-    if not validate_csrf(request, x_csrf_token):
-        return JSONResponse({"error": "csrf"}, status_code=403)
-    ok = _playable(request, video_id)
-    if not ok:
-        return JSONResponse({"error": "not_allowed"}, status_code=403)
-    ok[0].record_view(video_id)
-    request.session["watching"] = video_id
-    return JSONResponse({"ok": True})
-
-
-@router.get("/toddler/api/next/{video_id}")
-async def toddler_next(request: Request, video_id: str):
-    """Six other approved videos for the end screen: random each call, never `video_id`."""
-    profile = _profile(request)
-    if not profile or not profile.get("toddler_mode") or not VIDEO_ID_RE.match(video_id):
-        return JSONResponse({"error": "not_allowed"}, status_code=403)
-    cs = get_child_store(request)
-    others = [v for v in _approved(request, cs) if v["video_id"] != video_id]
-    pick = _rng.sample(others, min(END_SCREEN_SIZE, len(others)))
-    return JSONResponse({"videos": [
-        {"video_id": v["video_id"], "thumbnail_url": v.get("thumbnail_url") or "", "title": v.get("title") or ""}
-        for v in pick]})
 
 
 def _render_gate(request: Request, profile: dict, *, wrong: bool = False, status: int = 200):

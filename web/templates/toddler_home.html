@@ -1,35 +1,27 @@
 {% extends "toddler_base.html" %}
 {% block content %}
-{% set last = pages|length - 1 %}
-<main class="tpages" id="tpages" data-page="{{ page }}">
+<nav class="tbar tbar-top">
+    <a class="tbtn tbtn-gear" href="/toddler/gate" aria-label="{{ t('Settings') }}">&#x2699;&#xFE0F;</a>
+</nav>
+<main class="tgrid">
 {% if asleep %}
     <div class="tsleep" role="img" aria-label="{{ t('Sleep') }}">&#x1F634;</div>
 {% else %}
-    {% for pg in pages %}
-    {% set pi = loop.index0 %}
-    <section class="tpage tgrid{% if pi == page %} on{% endif %}" id="p{{ pi + 1 }}" aria-label="{{ t('Page') }} {{ pi + 1 }} / {{ pages|length }}">
-        {% for v in pg %}
-        <a class="tile c{{ loop.index0 % 4 }}" href="/toddler/play/{{ v.video_id }}" data-vid="{{ v.video_id }}" aria-label="{{ v.title }}">
-            {% if v.thumbnail_url %}<img src="{{ v.thumbnail_url }}" alt="" class="tthumb"{% if pi != page %} loading="lazy"{% endif %}>{% else %}<span class="ticon">&#x1F3AC;</span>{% endif %}
-            <span class="tplay" aria-hidden="true">&#x25B6;</span>
-        </a>
-        {% endfor %}
-    </section>
+    {% for v in videos %}
+    <a class="tcard c{{ loop.index0 % 4 }}" href="/toddler/play/{{ v.video_id }}" aria-label="{{ v.title }}">
+        {% if v.thumbnail_url %}
+        <img src="{{ v.thumbnail_url }}" alt="" class="tthumb" {% if loop.index0 >= 8 %}loading="lazy" {% endif %}decoding="async" draggable="false">
+        {% else %}
+        <svg class="tcard-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        {% endif %}
+        {% if v.progress_seconds and v.duration %}
+        {% set pct = (v.progress_seconds / v.duration * 100) | round | int %}
+        <span class="tprogress" aria-hidden="true"><span class="tprogress-fill" data-style="width:{{ [pct, 100] | min }}%"></span></span>
+        {% endif %}
+    </a>
     {% else %}
     <div class="tsleep" role="img" aria-label="{{ t('Nothing here yet') }}">&#x1F4ED;</div>
     {% endfor %}
 {% endif %}
 </main>
-<nav class="tbar" aria-label="{{ t('Pages') }}">
-    {% if last > 0 %}
-    <div class="tdots">
-        {% for pg in pages %}
-        <a class="tdotlink{% if loop.index0 == page %} on{% endif %}" href="/toddler?page={{ loop.index0 }}&amp;seed={{ seed }}" aria-label="{{ t('Page') }} {{ loop.index }}"{% if loop.index0 == page %} aria-current="page"{% endif %}><span class="tdot"></span></a>
-        {% endfor %}
-    </div>
-    {% endif %}
-    <a class="tbtn tbtn-gear" href="/toddler/gate" aria-label="{{ t('Settings') }}">&#x2699;&#xFE0F;</a>
-</nav>
-{% include "_toddler_player.html" %}
-<script src="/static/toddler.js?v={{ toddler_v }}"></script>
 {% endblock %}

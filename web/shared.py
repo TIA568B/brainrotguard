@@ -88,7 +88,7 @@ def _asset_v(*names: str) -> str:
     return h.hexdigest()[:10]
 
 
-templates.env.globals["toddler_v"] = _asset_v("toddler.css", "toddler.js")
+templates.env.globals["toddler_v"] = _asset_v("toddler.css", "toddler_watch.js")
 templates.env.globals["t"] = _jinja_t
 templates.env.globals["cat_label"] = _jinja_cat_label
 templates.env.globals["day_label"] = _jinja_day_label

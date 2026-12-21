@@ -1,29 +1,45 @@
 /* Toddler tablet view: huge touch targets, high contrast, no small text. 10-inch, landscape or portrait. */
-:root { --gap: 3vmin; --tile: clamp(150px, 40vmin, 380px); }
+:root { --gap: 3vmin; --radius: 3.5vmin; --ring: 0.9vmin; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; min-height: 100%; background: #000; color: #fff; }
 body.toddler { font-family: system-ui, sans-serif; font-size: 28px; font-weight: 800;
     min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; touch-action: manipulation;
-    -webkit-user-select: none; user-select: none; }
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 main { flex: 1; padding: var(--gap); }
-.tgrid { display: grid; gap: var(--gap); align-content: start;
-    grid-template-columns: repeat(auto-fit, minmax(var(--tile), 1fr)); }
+
+/* ---- Home: a scrolling grid of large 16:9 video cards ---- */
+.tgrid { display: grid; gap: var(--gap); align-content: start; grid-template-columns: repeat(2, 1fr); }
+.tcard { position: relative; display: flex; align-items: center; justify-content: center;
+    aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; text-decoration: none;
+    box-shadow: 0 0 0 var(--ring) var(--card-ring, #fff); background: var(--card-ring, #222);
+    transition: transform .12s ease-out; }
+.tcard:active { transform: scale(0.95); }
+.c0 { --card-ring: #ffd60a; } .c1 { --card-ring: #00d4ff; } .c2 { --card-ring: #6bff3a; } .c3 { --card-ring: #ff8a00; }
+.tthumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #111;
+    pointer-events: none; }
+.tcard-icon { width: 30%; height: 30%; fill: #000; }
+.tprogress { position: absolute; left: 0; right: 0; bottom: 0; height: 1.6vmin; background: rgba(255, 255, 255, .35); }
+.tprogress-fill { display: block; height: 100%; background: #ff3b30; }
+
+.tsleep { grid-column: 1 / -1; text-align: center; font-size: 40vmin; padding: 6vmin 0; }
+
+.tbar { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); padding: var(--gap); }
+.tbar-top { justify-content: flex-end; padding-bottom: 0; }
+.tbtn { min-width: 22vmin; min-height: 22vmin; display: flex; align-items: center; justify-content: center; font-size: 12vmin;
+    background: #fff; color: #000; border: 1.2vmin solid #ffd60a; border-radius: 4vmin; text-decoration: none; cursor: pointer; font-weight: 800; }
+.tbtn-off { visibility: hidden; }
+.tbar-top .tbtn-gear { min-width: 13vmin; min-height: 13vmin; font-size: 7vmin; border-width: 0.6vmin; border-color: #444; }
+.tbtn-gear { background: #333; color: #fff; }
+
+/* Tiles on the parent's settings page */
 .tile { position: relative; display: flex; align-items: center; justify-content: center; flex-direction: column;
-    min-height: calc(var(--tile) * 0.75); border: 1.2vmin solid #fff; border-radius: 4vmin; overflow: hidden;
-    color: #000; text-decoration: none; }
+    min-height: 30vmin; border: 1.2vmin solid #fff; border-radius: 4vmin; overflow: hidden;
+    color: #000; text-decoration: none; background: var(--card-ring, #fff); }
 .tile:active, .tbtn:active { transform: scale(0.96); }
-.c0 { background: #ffe600; } .c1 { background: #00e5ff; } .c2 { background: #7CFF3a; } .c3 { background: #ff9100; }
-.tthumb { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
-.tplay { position: absolute; right: 2vmin; bottom: 2vmin; width: 14vmin; height: 14vmin; min-width: 72px; min-height: 72px;
-    border-radius: 50%; background: #000; color: #fff; font-size: 7vmin; display: flex; align-items: center; justify-content: center;
-    border: 0.8vmin solid #fff; }
 .ticon { font-size: 16vmin; line-height: 1.1; }
 .tlabel { font-size: 5vmin; padding: 1vmin; text-align: center; }
-.tsleep { grid-column: 1 / -1; text-align: center; font-size: 40vmin; padding: 6vmin 0; }
-.tbar { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); padding: var(--gap); }
-.tbtn { min-width: 22vmin; min-height: 22vmin; display: flex; align-items: center; justify-content: center; font-size: 12vmin;
-    background: #fff; color: #000; border: 1.2vmin solid #ffe600; border-radius: 4vmin; text-decoration: none; cursor: pointer; font-weight: 800; }
-.tbtn-gear { background: #333; color: #fff; margin-left: auto; }
+
+/* ---- Parent gate ---- */
 .tgate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap); }
 .tdots { display: flex; gap: var(--gap); font-size: 9vmin; }
 .tdot { opacity: .45; } .tdot.on, .tdot.done { opacity: 1; }
@@ -34,47 +50,84 @@ main { flex: 1; padding: var(--gap); }
 .topts { display: flex; flex-wrap: wrap; gap: var(--gap); justify-content: center; width: 100%; }
 .topt { min-width: 26vmin; min-height: 26vmin; font-size: 14vmin; color: #000; border-color: #fff; }
 .tform { padding: 0; } .tlockbtn { width: 100%; height: 100%; min-height: 30vmin; font-size: 16vmin; background: transparent; border: 0; cursor: pointer; }
-@media (orientation: landscape) { .tgrid { grid-template-columns: repeat(4, 1fr); } .tile { min-height: 34vh; } }
-@media (orientation: portrait)  { .tgrid { grid-template-columns: repeat(2, 1fr); } .tile { min-height: 22vh; } }
-@media (prefers-reduced-motion: reduce) { .tile:active, .tbtn:active { transform: none; } }
-/* Home paging: one page per screen, nothing scrolls. */
-body.toddler:has(.tpages) { height: 100vh; height: 100dvh; overflow: hidden; }
-.tpages { min-height: 0; display: flex; flex-direction: column; }
-.tpage { display: none; flex: 1; min-height: 0; }
-.tpage.on { display: grid; }
-.tpages .tgrid { align-content: stretch; grid-template-rows: repeat(2, minmax(0, 1fr)); }
-.tpages .tile { min-height: 0; }
-.tpages .tsleep { margin: auto; }
-.tbar .tdots { flex: 1; justify-content: center; align-items: center; gap: 1vmin; }
-.tdotlink { display: flex; align-items: center; justify-content: center; min-width: 88px; min-height: 88px; text-decoration: none; }
-.tdotlink .tdot { display: block; width: 5vmin; height: 5vmin; min-width: 28px; min-height: 28px; border-radius: 50%;
-    background: #fff; border: 0.8vmin solid #fff; opacity: .4; }
-.tdotlink.on .tdot { opacity: 1; background: #ffe600; border-color: #ffe600; }
-.tdotlink:focus-visible, .tbtn:focus-visible, .tile:focus-visible { outline: 1vmin solid #00e5ff; outline-offset: 0.5vmin; }
-@media (orientation: portrait) { .tpages .tgrid { grid-template-rows: repeat(4, minmax(0, 1fr)); } }
-.tpages ~ .tbar .tbtn { flex: none; min-width: 64px; min-height: 64px; width: 12vmin; height: 12vmin; font-size: 6vmin; }
-.tpages ~ .tbar { gap: 1vmin; }
-.tbar .tdots { min-width: 0; }
 
-/* Player layer: fills the viewport, one big Home button, taps never reach the YouTube iframe. */
+/* ---- Player ---- */
+body.toddler-watch { overflow: hidden; overscroll-behavior: none; }
 .tplayer { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100vh; height: 100dvh; height: 100svh;
     z-index: 2147483647; background: #000; overflow: hidden; touch-action: none; overscroll-behavior: none; transform: none; }
-.tplayer[hidden], .tend[hidden], .tbigplay[hidden] { display: none; }
-.tstage, .tstage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
-.tshield { position: absolute; inset: 0; }
-.tplayer .tback { position: absolute; top: 2vmin; left: 2vmin; width: 16vmin; height: 16vmin; min-width: 64px; min-height: 64px; font-size: 8vmin; z-index: 3; }
-.tbigplay { position: absolute; inset: 0; margin: auto; width: 40vmin; height: 40vmin; min-width: 64px; min-height: 64px; border-radius: 50%;
-    background: #ffe600; color: #000; border: 2vmin solid #fff; font-size: 20vmin; font-weight: 800; cursor: pointer; z-index: 2; }
-.tend { position: absolute; inset: 0; z-index: 4; background: #000; display: flex; flex-direction: column; padding: var(--gap); gap: var(--gap); }
-.tendgrid { flex: 1; min-height: 0; align-content: stretch; grid-template-rows: repeat(2, minmax(0, 1fr)); grid-template-columns: repeat(3, 1fr); }
-.tendgrid .tile { min-height: 0; }
-.tend .thome { align-self: center; width: 16vmin; height: 16vmin; min-width: 64px; min-height: 64px; font-size: 8vmin; flex: none; }
-html.tplaying, body.tplaying { overflow: hidden; overscroll-behavior: none; }
-body.tplaying > :not(.tplayer) { visibility: hidden; }   /* nothing of the page shows or takes taps behind the player */
-.tspeaker { background: #00e5ff; font-size: 16vmin; }
-@media (orientation: portrait) { .tendgrid { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); } }
+.tp-stage, .tp-stage iframe, .tp-tap { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.tp-tap { z-index: 1; }
+/* Until playback has started once, taps go straight to the video (iPad needs that first tap inside it). */
+.tplayer:not(.tp-started) .tp-tap { pointer-events: none; }
 
-/* Home-screen app: keep tiles and buttons out from under the notch, status bar and home bar (viewport-fit=cover). */
+.tp-home, .tp-big, .tp-bottom, .tp-timesup { position: absolute; z-index: 2; transition: opacity .2s; }
+.tplayer[data-state="playing"] .tp-home,
+.tplayer[data-state="playing"] .tp-big,
+.tplayer[data-state="playing"] .tp-bottom,
+.tplayer[data-state="loading"] .tp-big,
+.tplayer[data-state="loading"] .tp-bottom,
+.tplayer[data-state="timesup"] .tp-big,
+.tplayer[data-state="timesup"] .tp-bottom { opacity: 0; pointer-events: none; }
+.tplayer[data-state="paused"]::after, .tplayer[data-state="ended"]::after {
+    content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, .35), rgba(0, 0, 0, .2) 40%, rgba(0, 0, 0, .85)); }
+
+.tp-home { top: var(--gap); left: var(--gap); width: 15vmin; height: 15vmin; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; background: #fff; }
+.tp-home svg { width: 60%; height: 60%; fill: none; stroke: #000; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.tp-big { top: 38%; left: 50%; transform: translate(-50%, -50%); width: 24vmin; height: 24vmin; border-radius: 50%;
+    border: 0; background: #ff3b30; display: flex; align-items: center; justify-content: center; cursor: pointer;
+    box-shadow: 0 1vmin 4vmin rgba(0, 0, 0, .5); }
+.tp-big:active { transform: translate(-50%, -50%) scale(0.94); }
+.tp-big svg { width: 55%; height: 55%; fill: #fff; }
+.tp-icon-replay { display: none; }
+.tplayer[data-state="ended"] .tp-icon-play { display: none; }
+.tplayer[data-state="ended"] .tp-icon-replay { display: block; }
+
+.tp-bottom { left: 0; right: 0; bottom: 0; padding: 0 var(--gap) var(--gap); display: flex; flex-direction: column; gap: var(--gap); }
+
+/* Scrub bar: a thick track and a thumb big enough for a small finger. */
+.tp-scrub { --pct: 0%; padding: 2vmin 0; }
+.tp-scrub input { -webkit-appearance: none; appearance: none; width: 100%; height: 9vmin; margin: 0; background: transparent; cursor: pointer; touch-action: none; }
+.tp-scrub input:focus { outline: none; }
+.tp-scrub input::-webkit-slider-runnable-track { height: 2.4vmin; border-radius: 2vmin;
+    background: linear-gradient(to right, #ff3b30 var(--pct), rgba(255, 255, 255, .4) var(--pct)); }
+.tp-scrub input::-moz-range-track { height: 2.4vmin; border-radius: 2vmin; background: rgba(255, 255, 255, .4); }
+.tp-scrub input::-moz-range-progress { height: 2.4vmin; border-radius: 2vmin; background: #ff3b30; }
+.tp-scrub input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 8vmin; height: 8vmin; margin-top: -2.8vmin;
+    border-radius: 50%; background: #fff; border: 1vmin solid #ff3b30; }
+.tp-scrub input::-moz-range-thumb { width: 6vmin; height: 6vmin; border-radius: 50%; background: #fff; border: 1vmin solid #ff3b30; }
+
+.tp-next { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); }
+
+.tp-timesup { inset: 0; display: none; align-items: center; justify-content: center; font-size: 40vmin; background: #000; }
+.tplayer[data-state="timesup"] .tp-timesup { display: flex; }
+
+/* ---- Layout by orientation ---- */
+@media (orientation: landscape) {
+    .tgrid { grid-template-columns: repeat(3, 1fr); }
+    .tsettings { grid-template-columns: repeat(4, 1fr); }
+}
+@media (orientation: landscape) and (min-width: 1500px) { .tgrid { grid-template-columns: repeat(4, 1fr); } }
+@media (orientation: portrait) {
+    .tgrid { grid-template-columns: repeat(2, 1fr); }
+    .tp-big { top: 42%; }
+}
+@media (orientation: portrait) and (max-width: 520px) { .tgrid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .tcard, .tp-home, .tp-big, .tp-bottom { transition: none; }
+    .tcard:active, .tile:active, .tbtn:active { transform: none; } }
+
+/* Unmute: muted autoplay is the only start iOS always allows, so one giant speaker turns the sound on. */
+.tp-speaker { position: absolute; z-index: 3; top: 38%; left: 50%; transform: translate(-50%, -50%); width: 30vmin; height: 30vmin;
+    border-radius: 50%; border: 1.5vmin solid #fff; background: #00e5ff; font-size: 16vmin; cursor: pointer; display: flex;
+    align-items: center; justify-content: center; }
+.tp-speaker[hidden], .tp-big[hidden] { display: none; }
+@media (orientation: portrait) { .tp-speaker { top: 42%; } }
+
+/* Home-screen app: keep cards and buttons out from under the notch, status bar and home bar (viewport-fit=cover). */
 body.toddler { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
-.tplayer .tback { top: calc(2vmin + env(safe-area-inset-top, 0px)); left: calc(2vmin + env(safe-area-inset-left, 0px)); }
-.tend { padding: calc(var(--gap) + env(safe-area-inset-top, 0px)) calc(var(--gap) + env(safe-area-inset-right, 0px)) calc(var(--gap) + env(safe-area-inset-bottom, 0px)) calc(var(--gap) + env(safe-area-inset-left, 0px)); }
+body.toddler-watch { padding: 0; }
+.tp-home { top: calc(var(--gap) + env(safe-area-inset-top, 0px)); left: calc(var(--gap) + env(safe-area-inset-left, 0px)); }
+.tp-bottom { padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px)); }
+.tbtn:focus-visible, .tcard:focus-visible { outline: 1vmin solid #00e5ff; outline-offset: 0.5vmin; }

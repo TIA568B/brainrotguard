@@ -16,7 +16,7 @@
     <script src="/static/csp-compat.js"></script>
     <script src="/static/pwa.js"></script>
 </head>
-<body class="toddler">
+<body class="{% block body_class %}toddler{% endblock %}">
 {% block content %}{% endblock %}
 </body>
 </html>
