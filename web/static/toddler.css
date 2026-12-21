@@ -52,15 +52,17 @@ main { flex: 1; padding: var(--gap); }
 .tform { padding: 0; } .tlockbtn { width: 100%; height: 100%; min-height: 30vmin; font-size: 16vmin; background: transparent; border: 0; cursor: pointer; }
 
 /* ---- Player ---- */
-body.toddler-watch { overflow: hidden; overscroll-behavior: none; }
-.tplayer { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100vh; height: 100dvh; height: 100svh;
-    z-index: 2147483647; background: #000; overflow: hidden; touch-action: none; overscroll-behavior: none; transform: none; }
+body.tp-open { overflow: hidden; overscroll-behavior: none; }
+.tplayer { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh; z-index: 10; background: #000; overflow: hidden;
+    touch-action: none; overscroll-behavior: none; }
+/* Hidden, not removed, between videos: the same player is reused so later videos may start with sound. */
+.tplayer[data-state="closed"] { visibility: hidden; pointer-events: none; }
 .tp-stage, .tp-stage iframe, .tp-tap { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .tp-tap { z-index: 1; }
 /* Until playback has started once, taps go straight to the video (iPad needs that first tap inside it). */
 .tplayer:not(.tp-started) .tp-tap { pointer-events: none; }
 
-.tp-home, .tp-big, .tp-bottom, .tp-timesup { position: absolute; z-index: 2; transition: opacity .2s; }
+.tp-home, .tp-big, .tp-bottom, .tp-timesup, .tp-sound { position: absolute; z-index: 2; transition: opacity .2s; }
 .tplayer[data-state="playing"] .tp-home,
 .tplayer[data-state="playing"] .tp-big,
 .tplayer[data-state="playing"] .tp-bottom,
@@ -75,6 +77,14 @@ body.toddler-watch { overflow: hidden; overscroll-behavior: none; }
 .tp-home { top: var(--gap); left: var(--gap); width: 15vmin; height: 15vmin; border-radius: 50%;
     display: flex; align-items: center; justify-content: center; background: #fff; }
 .tp-home svg { width: 60%; height: 60%; fill: none; stroke: #000; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Only shown while the video plays without sound. */
+.tp-sound { top: var(--gap); right: var(--gap); width: 18vmin; height: 18vmin; border-radius: 50%; border: 0;
+    background: #ffd60a; display: none; align-items: center; justify-content: center; cursor: pointer;
+    box-shadow: 0 1vmin 4vmin rgba(0, 0, 0, .5); }
+.tplayer.tp-muted .tp-sound { display: flex; }
+.tp-sound svg { width: 60%; height: 60%; fill: #000; }
+.tp-sound .tp-sound-x { fill: none; stroke: #000; stroke-width: 2.4; stroke-linecap: round; }
 
 .tp-big { top: 38%; left: 50%; transform: translate(-50%, -50%); width: 24vmin; height: 24vmin; border-radius: 50%;
     border: 0; background: #ff3b30; display: flex; align-items: center; justify-content: center; cursor: pointer;
@@ -118,16 +128,9 @@ body.toddler-watch { overflow: hidden; overscroll-behavior: none; }
 @media (prefers-reduced-motion: reduce) { .tcard, .tp-home, .tp-big, .tp-bottom { transition: none; }
     .tcard:active, .tile:active, .tbtn:active { transform: none; } }
 
-/* Unmute: muted autoplay is the only start iOS always allows, so one giant speaker turns the sound on. */
-.tp-speaker { position: absolute; z-index: 3; top: 38%; left: 50%; transform: translate(-50%, -50%); width: 30vmin; height: 30vmin;
-    border-radius: 50%; border: 1.5vmin solid #fff; background: #00e5ff; font-size: 16vmin; cursor: pointer; display: flex;
-    align-items: center; justify-content: center; }
-.tp-speaker[hidden], .tp-big[hidden] { display: none; }
-@media (orientation: portrait) { .tp-speaker { top: 42%; } }
-
 /* Home-screen app: keep cards and buttons out from under the notch, status bar and home bar (viewport-fit=cover). */
 body.toddler { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
-body.toddler-watch { padding: 0; }
 .tp-home { top: calc(var(--gap) + env(safe-area-inset-top, 0px)); left: calc(var(--gap) + env(safe-area-inset-left, 0px)); }
+.tp-sound { top: calc(var(--gap) + env(safe-area-inset-top, 0px)); right: calc(var(--gap) + env(safe-area-inset-right, 0px)); }
 .tp-bottom { padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px)); }
 .tbtn:focus-visible, .tcard:focus-visible { outline: 1vmin solid #00e5ff; outline-offset: 0.5vmin; }

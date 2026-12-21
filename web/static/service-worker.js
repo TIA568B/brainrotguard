@@ -1,5 +1,5 @@
-const STATIC_CACHE = "brainrotguard-static-v6";
-const RUNTIME_CACHE = "brainrotguard-runtime-v6";
+const STATIC_CACHE = "brainrotguard-static-v7";
+const RUNTIME_CACHE = "brainrotguard-runtime-v7";
 // A navigation that never resolves looks identical to a frozen app: the cached
 // shell paints and nothing else ever happens. Bound it so the origin being
 // unreachable surfaces as an error page instead of an infinite splash screen.
@@ -60,7 +60,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // The toddler player files change with the app: never serve them from cache (a stale CSS puts the player in the page flow).
-  if (url.pathname === "/static/toddler.css" || url.pathname === "/static/toddler_watch.js") {
+  if (url.pathname === "/static/toddler.css" || url.pathname === "/static/toddler-player.js") {
     return;
   }
 

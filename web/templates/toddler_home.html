@@ -8,7 +8,7 @@
     <div class="tsleep" role="img" aria-label="{{ t('Sleep') }}">&#x1F634;</div>
 {% else %}
     {% for v in videos %}
-    <a class="tcard c{{ loop.index0 % 4 }}" href="/toddler/play/{{ v.video_id }}" aria-label="{{ v.title }}">
+    <a class="tcard c{{ loop.index0 % 4 }}" href="/watch/{{ v.video_id }}" data-vid="{{ v.video_id }}" aria-label="{{ v.title }}">
         {% if v.thumbnail_url %}
         <img src="{{ v.thumbnail_url }}" alt="" class="tthumb" {% if loop.index0 >= 8 %}loading="lazy" {% endif %}decoding="async" draggable="false">
         {% else %}
@@ -24,4 +24,40 @@
     {% endfor %}
 {% endif %}
 </main>
+
+{% if not asleep %}
+{# One player for the whole visit. Every video plays in it, so once it has been started by a tap
+   the browser lets later videos start with sound. #}
+<div class="tplayer" id="tplayer" data-state="closed">
+    <div class="tp-stage">
+        <div id="ytplayer"></div>
+        {# Sits over the video so taps reach us, not YouTube's links. Ignored until playback has started once. #}
+        <div class="tp-tap" id="tp-tap"></div>
+    </div>
+
+    <a class="tp-home" id="tp-home" href="/toddler" aria-label="{{ t('Home') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>
+    </a>
+
+    <button type="button" class="tp-sound" id="tp-sound" aria-label="{{ t('Sound on') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="tp-sound-x" d="M16 9l5 6M21 9l-5 6"/></svg>
+    </button>
+
+    <button type="button" class="tp-big" id="tp-big" aria-label="{{ t('Play') }}">
+        <svg class="tp-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        <svg class="tp-icon-replay" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+    </button>
+
+    <div class="tp-bottom">
+        <div class="tp-scrub" id="tp-scrub">
+            <input type="range" id="tp-seek" min="0" max="1000" step="1" value="0" aria-label="{{ t('Position') }}">
+        </div>
+        <div class="tp-next" id="tp-next"></div>
+    </div>
+
+    <div class="tp-timesup" role="img" aria-label="{{ t('Sleep') }}">&#x1F634;</div>
+</div>
+<script type="application/json" id="tp-config" nonce="{{ csp_nonce() }}">{{ dict(player_config, embedHost=embed_host) | tojson }}</script>
+<script src="/static/toddler-player.js?v={{ toddler_v }}" defer></script>
+{% endif %}
 {% endblock %}

@@ -188,15 +188,19 @@ Request: KidSafe as a tablet app (iPad Safari "Add to Home Screen", Android Chro
 
 - `/toddler` home: every playable video (up to 120) in one scrolling grid of 16:9 cards with rounded corners and a colored ring. The page arrows are gone. Cards show a red bar for how much has been watched. Thumbnails after the first 8 load lazily. Columns: 3 in landscape (4 at 1500px and wider), 2 in portrait, 1 on a narrow phone. The gear sits at the top right.
 - Videos in a category whose daily budget is used up are left off the home grid, so a tap never lands on a time's-up page. With nothing left to play, home shows the sleep screen.
-- `/watch/<id>` for a locked toddler session now renders `toddler_watch.html` instead of the regular watch page:
-  - YouTube's own controls are off (`controls=0`, `disablekb=1`, `fs=0`). A layer over the video takes taps: tap to pause, tap to play. It also stops taps reaching YouTube's links.
+- One player for the whole visit (`web/static/toddler-player.js`). Tapping a card, or one of the suggestions, swaps the video into the same YouTube player on the same page instead of loading a new page. Browsers let a video start with sound only during or soon after a tap, or in a player a tap has already started; a new page loses both. The player is hidden, not removed, between videos.
+  - The first video is created during the tap with `autoplay=1` and `allow="autoplay"`. If the browser only allows muted playback, a large speaker button appears at the top right; tapping it, or any tap on the video, turns the sound on.
+  - YouTube's own controls are off (`controls=0`, `disablekb=1`, `fs=0`). A layer over the video takes taps: tap to pause, tap to play. It also stops taps reaching YouTube's links. Until a video has played once, taps go to the video itself, because iPad needs the first tap inside the player.
   - Paused or finished: a large play (or replay) button, a scrub bar with a big thumb, a home button, and 4 other videos along the bottom, two from the same channel when there are any.
-  - Until playback has started once, taps go to the video itself, because iPad needs the first tap inside the player.
-  - Time's up or outside hours: the toddler is sent to `/toddler` (sleep screen) instead of the time's-up page. Time running out mid-video shows the sleep screen, then goes home after 4 seconds.
-  - Watch time is reported every 10 seconds of play, on pause, and on leaving the page. It counts even with no limit set. Reports are held back rather than sent within 8 seconds of the previous one, which the server would ignore. The resume position is shared with the regular watch page.
+  - The home button and the tablet's back gesture close the player.
+  - The service worker cache is bumped to v5 so tablets drop the old `toddler.css`, and the new script is pre-cached.
+  - `GET /toddler/play/<id>` checks the video is approved (or from an allowlisted channel) and may play now, sets it as the video being watched, and returns the time left and 4 suggestions. The player starts loading during the tap and stops if the server refuses. The check shared with the regular watch page is in `web/playback.py`.
+  - `/watch/<id>` for a locked toddler session redirects to `/toddler?v=<id>`, which opens the player. There was no tap on that page, so the browser may start it muted.
+  - Time's up or outside hours: the sleep screen, then home (which shows bedtime). Watch time is reported every 10 seconds of play, on pause, when switching video and on leaving the page, and counts even with no limit set. Reports are held back rather than sent within 8 seconds of the previous one, which the server would ignore. The resume position is shared with the regular watch page.
 - A parent who has passed the gate still gets the regular watch page.
-- Tests: 6 new in `tests/test_toddler.py` (home cards and lazy loading, toddler player and suggestions, parent gets the regular player, out of time goes home, a spent category is hidden, suggestion picking).
-- Checked in a desktop browser at tablet sizes, landscape and portrait, with a stand-in for the YouTube player: play, tap to pause, suggestions, scrubbing, replay at the end, home button, and time running out. Not checked: real YouTube playback or a real iPad or Android tablet.
+- Tests: 9 new in `tests/test_toddler.py` (home cards and lazy loading, `/watch` link opens the toddler player, the play endpoint: suggestions and heartbeat, refusals, out of time, time left; parent gets the regular player, a spent category is hidden, suggestion picking).
+- Checked in a desktop browser at tablet sizes, landscape and portrait, with a stand-in for the YouTube player: one player is created and reused for suggestions and later cards, tap to pause, suggestions, scrubbing, replay, the sound button when muted, home button and back gesture, heartbeats accepted for each video, `/watch` links, and time running out. Not checked: real YouTube playback, whether real browsers allow sound, or a real iPad or Android tablet.
+
 
 # Merge of origin/main 4fcd7ee into `kidsafe-signal` (decisions)
 
@@ -207,3 +211,10 @@ The user's commit 4fcd7ee (own toddler player, card grid home) was written witho
 - Their inline `<script nonce>` moved to `web/static/toddler_watch.js` (settings via `data-*` on `#tplayer`). No inline script or style, no `unsafe-inline`. `toddler_v` hash covers it (`?v=`). The service worker never caches `toddler.css` or `toddler_watch.js`.
 - Autoplay (from f9dafe3) added to their player: iframe `autoplay=1&mute=1&playsinline=1`, a big speaker button to unmute, fixed full-viewport layer (`100dvh`, top z-index), safe-area padding. Change: the player is started by page load after the tap, no longer inside the tap on an overlay.
 - Removed with our design: `toddler.js`, `_toddler_player.html`, `toddler_play.html`, `/toddler/api/play`, `/toddler/api/next`. Tests dropped for these: six pages cap, seeded random order, dots, overlay register/CSRF, six-video end screen. Tests kept: gate on all routes, cache busting and fixed layer (rewritten for the new player), service worker, PWA. New: player has no adult UI, refuses unapproved ids.
+
+# Merge of origin/main 62761ae into `kidsafe-signal` (decisions)
+
+The user's commit 62761ae (one player for the whole visit) replaces the `/toddler/play/<id>` page player. Rules used:
+- **Theirs** for the toddler UI and player: the player lives in `toddler_home.html` and `web/static/toddler-player.js`, cards open it in place, `/toddler/play/<id>` is a JSON endpoint. Dropped (replaced by theirs): our `toddler_watch.js`, `toddler_watch.html` and our unmute speaker button (their `.tp-sound` button does it), our `.tp-speaker` CSS.
+- **Ours** for security and platform: adult gate on every normal route (so `/watch/<id>` for a locked toddler goes to the gate, not to their `/toddler?v=` redirect); the play endpoint plays only this profile's approved videos (`_playable`, no YouTube lookup, no auto-approve), inside hours and budgets (`time_left_for`); no inline script or style; service worker does not cache `toddler.css` or `toddler-player.js` (cache bumped to v7, their precache of both removed); `?v=` hash on `toddler-player.js`; safe-area padding, `100dvh`, focus outlines.
+- Their player starts muted-or-not inside the tap, has `playsinline=1`, sandboxed iframe and a sound button when muted: no fallback from us was needed.

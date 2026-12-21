@@ -3,7 +3,7 @@
 import random
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from web import gate
 from web.cache import build_catalog
@@ -61,17 +61,41 @@ def _locked(request: Request) -> bool:
     return gate.is_toddler_locked(request.session, _profile(request))
 
 
+def time_left_for(state, cs, video: dict) -> tuple[bool, int]:
+    """(may play now, seconds left in the budget that applies to this video, or -1 for no limit)."""
+    wl = state.wl_config
+    schedule = get_schedule_info(store=cs, wl_cfg=wl)
+    if schedule and not schedule["allowed"]:
+        return False, 0
+    cat_info = get_category_time_info(store=cs, wl_cfg=wl)
+    if cat_info:
+        budget = cat_info["categories"].get(resolve_video_category(video, store=cs), {})
+        if budget.get("exceeded"):
+            return False, 0
+        return True, int(budget["remaining_sec"]) if budget.get("limit_min", 0) > 0 else -1
+    time_info = get_time_limit_info(store=cs, wl_cfg=wl)
+    if time_info and time_info["exceeded"]:
+        return False, 0
+    return True, int(time_info["remaining_sec"]) if time_info else -1
+
+
 @router.get("/toddler", response_class=HTMLResponse)
-async def toddler_home(request: Request):
+async def toddler_home(request: Request, v: str = ""):
     profile = _profile(request)
     if not profile or not profile.get("toddler_mode"):
         return RedirectResponse(url="/", status_code=303)
-    videos, asleep = playable_videos(request.app.state, get_child_store(request))
+    cs = get_child_store(request)
+    videos, asleep = playable_videos(request.app.state, cs)
     return templates.TemplateResponse(request, "toddler_home.html", {
         **base_ctx(request),
         "videos": videos[:MAX_TILES],
         "asleep": asleep,
         "gate_open": gate.gate_is_open(request.session),
+        "player_config": {
+            "profileId": cs.profile_id,
+            # A /watch link lands here with ?v=: open that video straight away.
+            "startVideo": v if (v and not asleep and VIDEO_ID_RE.match(v)) else "",
+        },
     })
 
 
@@ -80,23 +104,11 @@ def _approved(request: Request, cs) -> list[dict]:
     return [v for v in build_catalog(request.app.state, profile_id=cs.profile_id) if v.get("video_id")]
 
 
-def _may_play_now(request: Request, cs, video: dict) -> bool:
-    """Same limits as the normal watch page: category or daily time budget, and allowed hours."""
-    wl_cfg = request.app.state.wl_config
-    cat_info = get_category_time_info(store=cs, wl_cfg=wl_cfg)
-    if cat_info:
-        if cat_info["categories"].get(resolve_video_category(video, store=cs), {}).get("exceeded"):
-            return False
-    else:
-        ti = get_time_limit_info(store=cs, wl_cfg=wl_cfg)
-        if ti and ti["exceeded"]:
-            return False
-    sched = get_schedule_info(store=cs, wl_cfg=wl_cfg)
-    return not (sched and not sched["allowed"])
-
-
 def _playable(request: Request, video_id: str):
-    """(child_store, video row) when this toddler profile may play `video_id` now, else None."""
+    """(child_store, video row, seconds left or -1) when this toddler profile may play `video_id` now, else None.
+
+    Only this profile's approved videos (what the home shows) qualify; nothing is looked up on YouTube here.
+    """
     profile = _profile(request)
     if not profile or not profile.get("toddler_mode") or not VIDEO_ID_RE.match(video_id):
         return None
@@ -111,33 +123,42 @@ def _playable(request: Request, video_id: str):
                      channel_id=entry.get("channel_id"), is_short=bool(entry.get("is_short")))
         cs.update_status(video_id, "approved")
         video = cs.get_video(video_id)
-    if not video or video["status"] != "approved" or not _may_play_now(request, cs, video):
+    if not video or video["status"] != "approved":
         return None
-    return cs, video
+    allowed, remaining = time_left_for(request.app.state, cs, video)
+    return (cs, video, remaining) if allowed else None
 
 
-@router.get("/toddler/play/{video_id}", response_class=HTMLResponse)
+@router.get("/toddler/play/{video_id}")
 async def toddler_play(request: Request, video_id: str):
-    """The toddler player. Only this profile's approved videos play, and only inside the allowed hours and budgets.
+    """Start a video in the toddler player: checks it may play now and makes it the video being watched.
 
-    It lives under /toddler/ (the one prefix a locked session may reach); the normal /watch page stays behind the gate.
+    The player is already loading the video when this is called, so a refusal stops it.
+    Lives under /toddler/ (the one prefix a locked session may reach); /watch stays behind the gate.
     """
     profile = _profile(request)
-    if not profile or not profile.get("toddler_mode"):
-        return RedirectResponse(url="/", status_code=303)
+    if not profile or not profile.get("toddler_mode") or not VIDEO_ID_RE.match(video_id):
+        return JSONResponse({"ok": False, "reason": "not_found"}, status_code=404)
     ok = _playable(request, video_id)
     if not ok:
-        return RedirectResponse(url="/toddler", status_code=303)
-    cs, video = ok
+        state = request.app.state
+        cs = get_child_store(request)
+        # Sleep (hours/budget) differs from "not yours": the player shows bedtime for the first.
+        sleeping = playable_videos(state, cs)[1]
+        return JSONResponse({"ok": False, "reason": "sleep" if sleeping else "not_found"},
+                            status_code=403 if sleeping else 404)
+    cs, video, remaining = ok
     videos, _ = playable_videos(request.app.state, cs)
     cs.record_view(video_id)
-    request.session["watching"] = video_id
-    return templates.TemplateResponse(request, "toddler_watch.html", {
-        **base_ctx(request),
-        "video": video,
-        "time_info": get_time_limit_info(store=cs, wl_cfg=request.app.state.wl_config),
-        "suggestions": pick_suggestions(videos, video),
-        "profile_id": cs.profile_id,
+    request.session["watching"] = video_id      # the heartbeat only counts this video
+    return JSONResponse({
+        "ok": True,
+        "video_id": video_id,
+        "remaining_sec": remaining,
+        "suggestions": [
+            {"video_id": s["video_id"], "title": s.get("title", ""), "thumbnail_url": s.get("thumbnail_url") or ""}
+            for s in pick_suggestions(videos, video)
+        ],
     })
 
 

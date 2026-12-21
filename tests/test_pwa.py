@@ -75,7 +75,7 @@ def test_service_worker_scope_and_rules(store):
     sw = r.text
     assert "/static/offline.html" in sw
     # toddler files and APIs are never cached; navigations are network-first
-    assert 'url.pathname === "/static/toddler.css" || url.pathname === "/static/toddler_watch.js"' in sw
+    assert 'url.pathname === "/static/toddler.css" || url.pathname === "/static/toddler-player.js"' in sw
     assert '"/static/toddler.css"' not in sw.split("STATIC_ASSETS")[1].split("];")[0]
     assert not re.search(r'startsWith\("/(api|toddler)', sw)
     assert "/api/" not in sw.split("STATIC_ASSETS")[1].split("];")[0]
@@ -103,7 +103,7 @@ def test_toddler_pages_have_way_home_and_no_new_windows(store):
         assert "window.open" not in h, path
         if path != "/toddler":
             assert 'href="/toddler"' in h, path
-    js = (static_dir / "toddler_watch.js").read_text()
+    js = (static_dir / "toddler-player.js").read_text()
     assert "window.open" not in js and "_blank" not in js
 
 

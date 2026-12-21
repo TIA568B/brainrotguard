@@ -97,7 +97,9 @@ def test_toddler_home_has_big_touch_ui_and_no_small_text(store):
     c = _client(store)
     html = c.get("/toddler").text
     assert "toddler.css" in html and "tbtn-gear" in html
-    assert "<input" not in html and "<h1" not in html
+    # Nothing to type: the player's scrub bar is the only input.
+    assert re.findall(r"<input\b[^>]*>", html) == ['<input type="range" id="tp-seek" min="0" max="1000" step="1" value="0" aria-label="Position">']
+    assert "<h1" not in html
     css = (__import__("pathlib").Path(__file__).resolve().parent.parent / "web/static/toddler.css").read_text()
     assert "orientation: landscape" in css and "orientation: portrait" in css
     sizes = [int(x) for x in re.findall(r"font-size:\s*(\d+)px", css)]
@@ -254,7 +256,7 @@ def test_player_route_and_static_stay_reachable_while_locked(store):
     _fill(store, 3)
     c = _client(store)
     assert c.get("/toddler/play/vid00000001", follow_redirects=False).status_code == 200
-    assert c.get("/static/toddler_watch.js").status_code in (200, 404)  # test app may not mount /static
+    assert c.get("/static/toddler-player.js").status_code in (200, 404)  # test app may not mount /static
 
 
 def test_player_assets_are_cache_busted_and_player_is_a_fixed_full_screen_layer(store):
@@ -262,19 +264,19 @@ def test_player_assets_are_cache_busted_and_player_is_a_fixed_full_screen_layer(
     root = Path(__file__).resolve().parent.parent / "web/static"
     _fill(store, 3)
     c = _client(store)
-    assert re.search(r'/static/toddler\.css\?v=[0-9a-f]{10}"', c.get("/toddler").text)
-    r = c.get("/toddler/play/vid00000001")
+    r = c.get("/toddler")
     html = r.text
-    assert re.search(r'/static/toddler_watch\.js\?v=[0-9a-f]{10}"', html)
-    assert "<script>" not in html and "nonce=" not in html and " style=" not in html and " onclick=" not in html
+    assert re.search(r'/static/toddler\.css\?v=[0-9a-f]{10}"', html)
+    assert re.search(r'/static/toddler-player\.js\?v=[0-9a-f]{10}"', html)
+    assert "<script>" not in html and " style=" not in html and " onclick=" not in html
     assert "unsafe-inline" not in r.headers["content-security-policy"]
     css = (root / "toddler.css").read_text()
     layer = re.search(r"\.tplayer \{[^}]*\}", css).group(0)
-    assert "position: fixed" in layer and "100dvh" in layer and "2147483647" in layer
-    js = (root / "toddler_watch.js").read_text()
-    assert "autoplay=1&mute=1" in js and "playsinline=1" in js and "unMute" in js
+    assert "position: fixed" in layer and "100dvh" in layer
+    js = (root / "toddler-player.js").read_text()
+    assert "autoplay=1" in js and "playsinline=1" in js
     assert "requestFullscreen" not in js and "_blank" not in js and "window.open" not in js
-    assert 'id="tp-speaker"' in html and 'data-embed="' in html
+    assert 'id="tp-sound"' in html
 
 
 def test_toddler_player_refuses_unapproved_and_bad_ids(store):
@@ -282,23 +284,24 @@ def test_toddler_player_refuses_unapproved_and_bad_ids(store):
     c = _client(store)
     for vid in ("pen00000000", "nope0000000", "bad"):
         r = c.get(f"/toddler/play/{vid}", follow_redirects=False)
-        assert r.status_code == 303 and r.headers["location"] == "/toddler"
+        assert r.status_code == 404 and r.json()["ok"] is False
 
 
 def test_toddler_player_has_no_adult_ui(store):
     _fill(store, 6)
-    html = _client(store).get("/toddler/play/vid00000001").text
+    html = _client(store).get("/toddler").text
     assert "/toddler/lock" not in html and 'href="/"' not in html and "/search" not in html
     links = set(re.findall(r'href="([^"]+)"', html))
-    assert all(l == "/toddler" or l.startswith("/toddler/play/") or l.startswith("/static/") or l == "/manifest.webmanifest"
-               for l in links), links
+    assert all(l in ("/toddler", "/toddler/gate") or l.startswith("/watch/") or l.startswith("/static/")
+               or l == "/manifest.webmanifest" for l in links), links
 
 
 def test_service_worker_never_caches_the_toddler_player_files():
     from pathlib import Path
     sw = (Path(__file__).resolve().parent.parent / "web/static/service-worker.js").read_text()
     assert '"/static/toddler.css",' not in sw
-    assert 'url.pathname === "/static/toddler.css" || url.pathname === "/static/toddler_watch.js"' in sw and "static-v6" in sw
+    assert '"/static/toddler-player.js",' not in sw
+    assert 'url.pathname === "/static/toddler.css" || url.pathname === "/static/toddler-player.js"' in sw and "static-v7" in sw
 
 
 # --- player and home grid ---
@@ -319,22 +322,66 @@ def test_home_lists_all_videos_as_cards(store):
     ids = _add_videos(store, n=12)
     html = _client(store).get("/toddler").text
     assert html.count('class="tcard') == 12
-    assert all(f"/toddler/play/{vid}" in html for vid in ids) and "/watch/" not in html
+    assert all(f'data-vid="{vid}"' in html for vid in ids)
     assert html.count('loading="lazy"') == 4          # the first 8 load straight away
     assert "?page=" not in html
 
 
-def test_toddler_watch_uses_toddler_player_with_suggestions(store):
+def test_watch_link_opens_in_toddler_player(store):
     ids = _add_videos(store)
-    r = _client(store).get(f"/toddler/play/{ids[0]}")
+    c = _client(store)
+    r = c.get(f"/watch/{ids[0]}", follow_redirects=False)
+    # A locked toddler session never reaches /watch: the adult gate answers first.
+    assert r.status_code == 303 and r.headers["location"] == "/toddler/gate"
+    html = c.get(f"/toddler?v={ids[0]}").text
+    cfg = json.loads(re.search(r'id="tp-config"[^>]*>(.*?)</script>', html, re.S).group(1))
+    assert cfg["startVideo"] == ids[0] and cfg["embedHost"].startswith("https://")
+    assert 'id="tplayer"' in html and "toddler-player.js" in html
+    bad = c.get("/toddler?v=bad").text
+    assert json.loads(re.search(r'id="tp-config"[^>]*>(.*?)</script>', bad, re.S).group(1))["startVideo"] == ""
+
+
+def test_play_endpoint_starts_watch_and_returns_suggestions(store):
+    ids = _add_videos(store)
+    c = _client(store)
+    r = c.get(f"/toddler/play/{ids[0]}")
     assert r.status_code == 200
-    from pathlib import Path
-    js = (Path(__file__).resolve().parent.parent / "web/static/toddler_watch.js").read_text()
-    assert 'id="tplayer"' in r.text and "controls=0" in js and 'id="tp-seek"' in r.text
-    next_block = r.text.split('class="tp-next"', 1)[1].split("</div>", 1)[0]
-    shown = re.findall(r'href="/toddler/play/([^"]+)"', next_block)
+    d = r.json()
+    assert d["ok"] and d["video_id"] == ids[0] and d["remaining_sec"] == -1
+    shown = [s["video_id"] for s in d["suggestions"]]
     assert len(shown) == 4 and ids[0] not in shown and len(set(shown)) == 4
-    assert 'href="/toddler"' in r.text
+    # The heartbeat now counts this video, and only this one.
+    assert c.post("/api/watch-heartbeat", json={"video_id": ids[0], "seconds": 10}).status_code == 200
+    assert c.post("/api/watch-heartbeat", json={"video_id": ids[1], "seconds": 10}).status_code == 400
+
+
+def test_play_endpoint_refuses_unknown_and_unapproved(store):
+    ids = _add_videos(store)
+    store.update_status(ids[1], "denied", profile_id="kid")
+    c = _client(store)
+    assert c.get("/toddler/play/nosuchvide0").status_code == 404
+    assert c.get(f"/toddler/play/{ids[1]}").status_code == 404
+    assert c.get("/toddler/play/bad").status_code == 404
+
+
+def test_play_endpoint_out_of_time(store):
+    from data.child_store import ChildStore
+    ids = _add_videos(store)
+    ChildStore(store, "kid").set_setting("daily_limit_minutes", "1")
+    store.record_watch_seconds(ids[1], 90, profile_id="kid")
+    c = _client(store)
+    r = c.get(f"/toddler/play/{ids[0]}")
+    assert r.status_code == 403 and r.json() == {"ok": False, "reason": "sleep"}
+    html = c.get(f"/toddler?v={ids[0]}").text
+    assert 'class="tsleep"' in html and 'id="tplayer"' not in html
+
+
+def test_play_endpoint_reports_budget_left(store):
+    from data.child_store import ChildStore
+    ids = _add_videos(store)
+    ChildStore(store, "kid").set_setting("daily_limit_minutes", "10")
+    store.record_watch_seconds(ids[1], 60, profile_id="kid")
+    assert _client(store).get(f"/toddler/play/{ids[0]}").json()["remaining_sec"] == 540
 
 
 def test_parent_with_open_gate_gets_regular_player(store):
@@ -343,18 +390,6 @@ def test_parent_with_open_gate_gets_regular_player(store):
     _open_gate(c)
     html = c.get(f"/watch/{ids[0]}").text
     assert 'id="tplayer"' not in html and 'id="ytplayer"' in html
-
-
-def test_toddler_watch_out_of_time_goes_home(store):
-    from data.child_store import ChildStore
-    ids = _add_videos(store)
-    cs = ChildStore(store, "kid")
-    cs.set_setting("daily_limit_minutes", "1")
-    store.record_watch_seconds(ids[1], 90, profile_id="kid")
-    c = _client(store)
-    r = c.get(f"/toddler/play/{ids[0]}", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/toddler"
-    assert 'class="tsleep"' in c.get("/toddler").text
 
 
 def test_spent_category_is_hidden_from_home(store):
@@ -367,8 +402,8 @@ def test_spent_category_is_hidden_from_home(store):
     cs.set_setting("edu_limit_minutes", "30")
     store.record_watch_seconds(ids[0], 90, profile_id="kid")      # fun budget used up
     html = _client(store).get("/toddler").text
-    assert f"/toddler/play/{ids[1]}" in html and f"/toddler/play/{ids[3]}" in html
-    assert f"/toddler/play/{ids[0]}" not in html and f"/toddler/play/{ids[2]}" not in html
+    assert f'data-vid="{ids[1]}"' in html and f'data-vid="{ids[3]}"' in html
+    assert f'data-vid="{ids[0]}"' not in html and f'data-vid="{ids[2]}"' not in html
 
 
 def test_pick_suggestions_prefers_same_channel_and_skips_current():
