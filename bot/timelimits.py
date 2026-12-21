@@ -515,7 +515,7 @@ class TimeLimitMixin:
         target_labels = ", ".join(self.day_label(t, short=True) for t in targets)
         count = len(src_overrides)
         await update.effective_message.reply_text(
-            self.tr("Copied {count} override(s) from {source} → {targets}.",
+            self.tr("Copied {count} override(s) from {source} to {targets}.",
                     count=count, source=src_label, targets=target_labels)
         )
 
@@ -542,7 +542,7 @@ class TimeLimitMixin:
                 fun_val = int(fun) if fun else 0
                 text = _md(
                     self.tr(
-                        "⚠️ You have category limits set (edu:{edu} fun:{fun}).\n\n"
+                        "You have category limits set (Edu {edu} min, Fun {fun} min).\n\n"
                         "Switching to a simple limit replaces category budgets with a single daily cap.",
                         edu=edu_val,
                         fun=fun_val,
@@ -651,7 +651,7 @@ class TimeLimitMixin:
                 flat_val = int(flat) if flat else 0
                 text = _md(
                     self.tr(
-                        "⚠️ You have a simple limit of {minutes} min.\n\n"
+                        "You have a simple limit of {minutes} min.\n\n"
                         "Switching to category mode replaces this with separate edu and fun budgets.",
                         minutes=flat_val,
                     )
@@ -896,7 +896,7 @@ class TimeLimitMixin:
                                      prefix: str = "setup_sched_stop") -> None:
         """Show stop-time presets."""
         text = _md(
-            self.tr("Start: {time} ✓\nNow set when watching must stop:", time=start_display)
+            self.tr("Start: {time}\nNow set when watching must stop:", time=start_display)
         )
         keyboard = InlineKeyboardMarkup([
             [
@@ -941,7 +941,7 @@ class TimeLimitMixin:
                 row2.append(btn)
         bottom_row = [
             InlineKeyboardButton(f"\u2190 {self.tr('Back')}", callback_data="setup_back:sched_apply"),
-            InlineKeyboardButton(self.tr("Done ✓"), callback_data="setup_sched_done"),
+            InlineKeyboardButton(self.tr("Done"), callback_data="setup_sched_done"),
         ]
         keyboard = InlineKeyboardMarkup([row1, row2, bottom_row])
         return text, keyboard
@@ -1049,7 +1049,7 @@ class TimeLimitMixin:
         ws.set_setting(f"{day}_schedule_start", value)
         label = self.day_label(day)
         text = _md(
-            self.tr("{label} start: {time} ✓\nSet stop time for {label}:", label=label, time=self.fmt_time(value))
+            self.tr("{label} start: {time}\nSet stop time for {label}:", label=label, time=self.fmt_time(value))
         )
         keyboard = InlineKeyboardMarkup([
             [
@@ -1093,7 +1093,7 @@ class TimeLimitMixin:
         start_disp = self.fmt_time(start) if start else self.tr("not set")
         end_disp = self.fmt_time(end) if end else self.tr("not set")
         lines = [
-            self.tr("✓ **Schedule configured**\n"),
+            self.tr("**Schedule configured**\n"),
             self.tr("Default: {start} – {end}", start=start_disp, end=end_disp),
         ]
         # List per-day overrides
@@ -1170,7 +1170,7 @@ class TimeLimitMixin:
         self._auto_clear_mode("simple", store=ws)
         text = _md(
             self.tr(
-                "✓ **Simple limit set**\n"
+                "**Simple limit set**\n"
                 "  Daily cap: {minutes} min/day\n\n"
                 "These apply to all days. Use `/time <day> limit <min>` to customize specific days.",
                 minutes=minutes,
@@ -1199,7 +1199,7 @@ class TimeLimitMixin:
         ws.set_setting("edu_limit_minutes", str(minutes))
         self._auto_clear_mode("category", store=ws)
         text = _md(
-            self.tr("Educational: {minutes} min ✓\nNow set **entertainment** limit:", minutes=minutes)
+            self.tr("Educational: {minutes} min\nNow set **entertainment** limit:", minutes=minutes)
         )
         keyboard = InlineKeyboardMarkup([
             [
@@ -1235,7 +1235,7 @@ class TimeLimitMixin:
         total = edu + minutes
         text = _md(
             self.tr(
-                "✓ **Category limits set**\n"
+                "**Category limits set**\n"
                 "  Educational: {edu} min/day\n"
                 "  Entertainment: {fun} min/day\n"
                 "  Total: {total} min/day\n\n"
@@ -1266,7 +1266,7 @@ class TimeLimitMixin:
             minutes = int(parts[2])
             ws.set_setting("daily_limit_minutes", str(minutes))
             self._auto_clear_mode("simple", store=ws)
-            text = _md(self.tr("✓ Switched to simple limit: {minutes} min/day", minutes=minutes))
+            text = _md(self.tr("Switched to simple limit: {minutes} min/day", minutes=minutes))
             await _edit_msg(query, text)
         elif len(parts) >= 4 and parts[1] == "category" and parts[3].isdigit():
             pid = parts[0]
@@ -1279,7 +1279,7 @@ class TimeLimitMixin:
             other = "fun" if category == "edu" else "edu"
             other_label = self.tr("Entertainment") if category == "edu" else self.tr("Educational")
             text = _md(self.tr(
-                "✓ Switched to category mode.\n"
+                "Switched to category mode.\n"
                 "  {category}: {minutes} min/day\n\n"
                 "Set the {other_label} limit with `/time {other} <minutes>`.",
                 category=cat_label,
@@ -1327,7 +1327,7 @@ class TimeLimitMixin:
                 ws.set_setting("schedule_start", parsed)
                 # Show stop-time picker (as new message since we can't edit)
                 stop_text = _md(
-                    self.tr("Start: {time} ✓\nNow set when watching must stop:", time=self.fmt_time(parsed))
+                    self.tr("Start: {time}\nNow set when watching must stop:", time=self.fmt_time(parsed))
                 )
                 keyboard = InlineKeyboardMarkup([[
                     InlineKeyboardButton(self.fmt_time("19:00"), callback_data="setup_sched_stop:19:00"),
@@ -1342,7 +1342,7 @@ class TimeLimitMixin:
                 start_disp = self.fmt_time(start) if start else self.tr("not set")
                 end_disp = self.fmt_time(parsed)
                 lines = [
-                    self.tr("✓ **Schedule configured**\n"),
+                    self.tr("**Schedule configured**\n"),
                     self.tr("Default: {start} – {end}", start=start_disp, end=end_disp),
                     self.tr("\nUse `/time <day> start|stop` to adjust later."),
                 ]
@@ -1354,7 +1354,7 @@ class TimeLimitMixin:
                 ws.set_setting(f"{day}_schedule_start", parsed)
                 label = self.day_label(day)
                 stop_text = _md(
-                    self.tr("{label} start: {time} ✓\nSet stop time for {label}:", label=label, time=self.fmt_time(parsed))
+                    self.tr("{label} start: {time}\nSet stop time for {label}:", label=label, time=self.fmt_time(parsed))
                 )
                 keyboard = InlineKeyboardMarkup([[
                     InlineKeyboardButton(self.fmt_time("20:00"), callback_data=f"setup_daystop:{day}:20:00"),
@@ -1383,7 +1383,7 @@ class TimeLimitMixin:
             self._auto_clear_mode("simple", store=ws)
             await update.effective_message.reply_text(_md(
                 self.tr(
-                    "✓ **Simple limit set**\n"
+                    "**Simple limit set**\n"
                     "  Daily cap: {minutes} min/day\n\n"
                     "Use `/time <day> limit <min>` to customize specific days.",
                     minutes=minutes,
@@ -1404,7 +1404,7 @@ class TimeLimitMixin:
                 [InlineKeyboardButton(f"\u2190 {self.tr('Back')}", callback_data="setup_back:edu")],
             ])
             await update.effective_message.reply_text(_md(
-                self.tr("Educational: {minutes} min ✓\nNow set **entertainment** limit:", minutes=minutes)
+                self.tr("Educational: {minutes} min\nNow set **entertainment** limit:", minutes=minutes)
             ), parse_mode=MD2, reply_markup=keyboard)
         elif step == "setup_fun":
             ws.set_setting("fun_limit_minutes", str(minutes))
@@ -1413,7 +1413,7 @@ class TimeLimitMixin:
             total = edu + minutes
             await update.effective_message.reply_text(_md(
                 self.tr(
-                    "✓ **Category limits set**\n"
+                    "**Category limits set**\n"
                     "  Educational: {edu} min/day\n"
                     "  Entertainment: {fun} min/day\n"
                     "  Total: {total} min/day\n\n"

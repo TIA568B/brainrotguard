@@ -63,7 +63,12 @@ Changes, all in `bot/approval.py` unless noted:
 Done when a request notification on Telegram and on Signal shows plain-text
 buttons and all tests pass.
 
-## Phase 2: other bot copy
+## Phase 2: other bot copy (done)
+
+Steps 1–3 are done, apart from two open decisions: whether to keep the
+"Buy me a coffee" link, and whether the "Full command reference" link should
+point to this fork instead of upstream. Step 4 (log messages) was left as
+planned.
 
 1. **Status marks in `bot/timelimits.py`** (18 lines):
    - `✓ **Schedule configured**` and similar headers become a bold header

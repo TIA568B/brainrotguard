@@ -248,7 +248,7 @@ class ApprovalMixin:
     async def _cb_video_action(self, query, action: str, profile_id: str, video_id: str) -> None:
         """Handle approve/deny/revoke/allowchan/blockchan/setcat actions on a video."""
         if not re.fullmatch(r'[a-zA-Z0-9_-]{11}', video_id):
-            await query.answer(self.tr("Invalid callback."))
+            await query.answer(self.tr("This button is no longer valid."))
             return
         cs = self._child_store(profile_id)
         video = cs.get_video(video_id)

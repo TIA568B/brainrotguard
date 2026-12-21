@@ -482,7 +482,7 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
                 else:
                     await handler(query, *args)
             except (ValueError, IndexError):
-                await query.answer(self.tr("Invalid callback."))
+                await query.answer(self.tr("This button is no longer valid."))
             return
 
         # Fallthrough: video action callbacks (approve/deny/revoke/allowchan/blockchan/setcat)
@@ -498,11 +498,11 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
             action, video_id = parts
             profile_id = "default"
         else:
-            await query.answer(self.tr("Invalid callback."))
+            await query.answer(self.tr("This button is no longer valid."))
             return
 
         if action not in _VIDEO_ACTIONS:
-            await query.answer(self.tr("Invalid callback."))
+            await query.answer(self.tr("This button is no longer valid."))
             return
 
         await self._cb_video_action(query, action, profile_id, video_id)

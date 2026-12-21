@@ -113,3 +113,18 @@ def test_deny_leaves_no_buttons(tmp_path):
         assert q.markups[-1] is None
     finally:
         store.close()
+
+
+def test_no_emoji_in_bot_text():
+    """Every string passed to tr() in the bot is free of emoji, check marks and arrows."""
+    import ast
+    import pathlib
+
+    found = []
+    for path in pathlib.Path(__file__).resolve().parent.parent.joinpath("bot").glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "tr" and node.args
+                    and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)
+                    and (_DECORATION.search(node.args[0].value) or "\u2713" in node.args[0].value)):
+                found.append(f"{path.name}:{node.lineno}: {node.args[0].value[:60]!r}")
+    assert not found, "\n".join(found)

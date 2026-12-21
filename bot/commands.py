@@ -85,7 +85,7 @@ class CommandsMixin:
         existing = self.video_store.get_profile(pid)
         if existing:
             await update.effective_message.reply_text(
-                self.tr("Profile ID conflict with '{name}' — try a different name.", name=existing["display_name"])
+                self.tr("The name is too close to existing profile '{name}' — try a different name.", name=existing["display_name"])
             )
             return
         import random
@@ -219,7 +219,7 @@ class CommandsMixin:
         if not await self._require_admin(update):
             return
         from version import __version__
-        help_link = self.tr("📖 [Full command reference]({url})\n",
+        help_link = self.tr("[Full command reference]({url})\n",
                             url="https://github.com/GHJJ123/brainrotguard/blob/main/docs/telegram-commands.md")
         await update.effective_message.reply_text(_md(
             self.tr(
@@ -264,7 +264,7 @@ class CommandsMixin:
                 version=__version__,
             )
             + f"{help_link}"
-            + self.tr("☕ [Buy me a coffee]({url})", url="https://ko-fi.com/coffee4jj")
+            + self.tr("[Buy me a coffee]({url})", url="https://ko-fi.com/coffee4jj")
         ), parse_mode=MD2, disable_web_page_preview=True)
 
     async def _cmd_shorts(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -287,7 +287,7 @@ class CommandsMixin:
                         "- "
                         + self.tr(
                             "Shorts row appears on the homepage below videos\n"
-                            "- Shorts from allowlisted channels are fetched on next cache refresh\n"
+                            "- Shorts from allowed channels appear within a few minutes\n"
                             "- Shorts still count toward category time budgets (edu/fun)\n"
                             "- Shorts hidden from search results remain hidden"
                         )
@@ -299,7 +299,7 @@ class CommandsMixin:
                         + self.tr(
                             "Shorts row removed from homepage\n"
                             "- Shorts hidden from catalog, search results, and channel filters\n"
-                            "- Existing approved Shorts stay in the database\n"
+                            "- Approved Shorts stay approved and come back if you turn Shorts on again\n"
                             "- Use `/shorts on` to re-enable anytime"
                         )
                     ), parse_mode=MD2)
@@ -349,7 +349,7 @@ class CommandsMixin:
                         "- "
                         + self.tr(
                             "Homepage loads videos in batches as you scroll down\n"
-                            "- Videos are fetched from the server on demand\n"
+                            "- Filtering by channel or category may take a moment to load\n"
                             "- Use `/autoload off` to switch back to Show More mode"
                         )
                     ), parse_mode=MD2)
@@ -371,7 +371,7 @@ class CommandsMixin:
                         f"**{self.tr('Autoload: enabled{ctx}', ctx=ctx)}**\n\n"
                         + self.tr(
                             "Videos load in batches as the child scrolls. "
-                            "Channel and category filters fetch from the server.\n\n"
+                            "Channel and category filters may take a moment to load.\n\n"
                             "`/autoload off` — switch to Show More mode"
                         )
                     ), parse_mode=MD2)
@@ -380,7 +380,7 @@ class CommandsMixin:
                         f"**{self.tr('Autoload: disabled{ctx}', ctx=ctx)}**\n\n"
                         + self.tr(
                             "All videos load at once. Channel and category filters "
-                            "work instantly without server requests.\n\n"
+                            "respond instantly.\n\n"
                             "`/autoload on` — enable scroll loading"
                         )
                     ), parse_mode=MD2)
@@ -595,7 +595,7 @@ class CommandsMixin:
                 video = v
                 found_profile = p
         if not video:
-            await update.effective_message.reply_text(self.tr("Video not found — it may have been removed from the database."))
+            await update.effective_message.reply_text(self.tr("That video is no longer in the list."))
             return
         video_id = video['video_id']
         if video['status'] != 'approved':
