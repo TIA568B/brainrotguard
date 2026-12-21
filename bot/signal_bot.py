@@ -650,9 +650,11 @@ class SignalBot(BrainRotGuardBot):
         ctx = SimpleNamespace(args=text.split()[1:], bot=self._app.bot if self._app else None)
         if text.startswith("/"):
             cmd = text.split()[0][1:].split("@")[0].lower()
-            if re.fullmatch(r"revoke_[a-z0-9_]{11}", cmd, re.I):
-                msg.text = text.split()[0]
-                await self._cmd_revoke(_update(msg), ctx)
+            m = re.fullmatch(r"(revoke|edu|fun)_[a-z0-9_]{11}", cmd, re.I)
+            if m:
+                msg.text = text.split()[0]          # keeps the video id's letter case
+                handler = self._cmd_revoke if m.group(1) == "revoke" else self._cmd_setcat
+                await handler(_update(msg), ctx)
                 return
             method = self._COMMANDS.get(cmd)
             if method:

@@ -225,7 +225,8 @@ def test_end_to_end_with_fake_daemon(store):
             # the request message itself is edited to show the outcome and the next buttons
             assert await _wait(lambda: any(m.get("editTimestamp") == request_ts for m in fake.sent))
             edit = next(m for m in fake.sent if m.get("editTimestamp") == request_ts)
-            assert "Fish song" in edit["message"] and "Revoke" in edit["message"]
+            assert "Fish song" in edit["message"] and "Revoke: /revoke_abcdefghijk" in edit["message"]
+            assert "Reply with a code" not in edit["message"]            # no follow-up choices
             # 4. replaying the same code does nothing more and says so
             n = len(fake.sent)
             await fake.queue.put(note_to_self(f"D {ref}"))
@@ -483,16 +484,26 @@ def test_request_comes_with_a_poll_and_a_vote_decides(store):
             await fake.queue.put(poll_vote(ADMIN2, poll["_ts"], 1))
             assert await _wait(lambda: store.get_video("abcdefghijk", "kid")["status"] == "approved")
             assert store.get_video("abcdefghijk", "kid")["category"] == "fun"
-            # the poll is closed, the request edited, and the next choices come as a new poll
+            # the poll is closed and the request edited, with commands and no follow-up poll
             assert await _wait(lambda: any(c["method"] == "sendPollTerminate"
                                            and c["params"]["pollTimestamp"] == poll["_ts"] for c in fake.calls))
             assert await _wait(lambda: any(m.get("editTimestamp") == msg["_ts"] for m in fake.sent))
-            assert await _wait(lambda: [c["params"]["option"] for c in fake.calls
-                                        if c["method"] == "sendPollCreate"][-1] == ["Revoke", "Move to Educational"])
-            # a second vote on the closed poll does nothing
-            await fake.queue.put(poll_vote(ADMIN2, poll["_ts"], 2))
+            edit = next(m for m in fake.sent if m.get("editTimestamp") == msg["_ts"])
+            assert edit["message"].startswith("Approved as Fun\n\nFish song")
+            assert edit["message"].endswith("Revoke: /revoke_abcdefghijk\nMove to Educational: /edu_abcdefghijk")
+            assert [c for c in fake.calls if c["method"] == "sendPollCreate"][-1] is poll
+            # the commands in it work
+            await fake.queue.put(dm(ADMIN2, "/edu_abcdefghijk"))
+            assert await _wait(lambda: store.get_video("abcdefghijk", "kid")["category"] == "edu")
+            assert await _wait(lambda: fake.sent[-1]["message"] == "Moved to Educational: Fish song")
+            await fake.queue.put(dm(ADMIN2, "/revoke_abcdefghijk"))
+            assert await _wait(lambda: store.get_video("abcdefghijk", "kid")["status"] == "denied")
+            await fake.queue.put(dm(ADMIN2, "/fun_abcdefghijk"))
+            assert await _wait(lambda: "not approved" in fake.sent[-1]["message"])
+            # a later vote on the closed poll ("Approve as Educational") does nothing
+            await fake.queue.put(poll_vote(ADMIN2, poll["_ts"], 0))
             await asyncio.sleep(0.3)
-            assert store.get_video("abcdefghijk", "kid")["status"] == "approved"
+            assert store.get_video("abcdefghijk", "kid")["status"] == "denied"
         finally:
             await bot.stop()
             await runner.cleanup()

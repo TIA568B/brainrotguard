@@ -14,16 +14,18 @@ _DECORATION = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2190-\u21FF\u2B00
 
 class _Query:
     def __init__(self):
-        self.answers, self.markups = [], []
+        self.answers, self.markups, self.texts = [], [], []
 
     async def answer(self, text=""):
         self.answers.append(text)
 
     async def edit_message_caption(self, **kw):
         self.markups.append(kw.get("reply_markup"))
+        self.texts.append(kw.get("caption", ""))
 
     async def edit_message_text(self, **kw):
         self.markups.append(kw.get("reply_markup"))
+        self.texts.append(kw.get("text", ""))
 
     async def edit_message_reply_markup(self, reply_markup=None):
         self.markups.append(reply_markup)
@@ -78,18 +80,15 @@ def test_request_buttons_are_plain_text(tmp_path):
         store.close()
 
 
-def test_approve_leaves_revoke_and_move(tmp_path):
+def test_approve_leaves_commands_not_choices(tmp_path):
     bot, store = _make_bot(tmp_path)
     try:
         store.add_video(VID, "Title", "Channel", profile_id="default")
         q = _Query()
         _run(bot._cb_video_action(q, "approve_edu", "default", VID))
-        assert _labels(q.markups[-1]) == ["Revoke", "Move to Fun"]
-
-        _run(bot._cb_video_action(q, "setcat_fun", "default", VID))
-        assert _labels(q.markups[-1]) == ["Revoke", "Move to Educational"]
-        assert q.answers[-1] == "Moved to Fun"
-        assert store.get_video(VID, "default")["category"] == "fun"
+        assert q.markups[-1] is None                                  # no follow-up poll
+        assert "Revoke: /revoke\\_dQw4w9WgXcQ" in q.texts[-1] and "Move to Fun: /fun\\_dQw4w9WgXcQ" in q.texts[-1]
+        assert q.answers[-1] == "Approved as Educational: Title"
     finally:
         store.close()
 
@@ -100,7 +99,7 @@ def test_channel_allow_counts_as_approved(tmp_path):
         store.add_video(VID, "Title", "Channel", profile_id="default")
         q = _Query()
         _run(bot._cb_video_action(q, "allowchan_fun", "default", VID))
-        assert _labels(q.markups[-1]) == ["Revoke", "Move to Educational"]
+        assert q.markups[-1] is None and "Move to Educational: /edu\\_dQw4w9WgXcQ" in q.texts[-1]
     finally:
         store.close()
 

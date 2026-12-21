@@ -572,27 +572,24 @@ class CommandsMixin:
         await _edit_msg(query, text, keyboard, disable_preview=True)
 
 
+    def _video_from_command(self, text: str):
+        """(video, profile) for /revoke_ID, /edu_ID or /fun_ID (hyphens written as underscores).
+        An approved copy wins when several children have the video; (None, None) if none has it."""
+        raw_id = text.strip().split("_", 1)[1] if "_" in text else ""
+        video = found_profile = None
+        for p in self._get_profiles():
+            cs = self._child_store(p["id"])
+            v = cs.get_video(raw_id) or cs.find_video_fuzzy(raw_id)
+            if v and v['status'] == 'approved':
+                return v, p
+            if v and not video:
+                video, found_profile = v, p
+        return video, found_profile
+
     async def _cmd_revoke(self, update: Update, context: Context) -> None:
         if not self._check_admin(update):
             return
-        # Extract video_id from /revoke_VIDEOID (hyphens encoded as underscores)
-        text = update.message.text.strip()
-        raw_id = text.split("_", 1)[1] if "_" in text else ""
-        # Search all profiles for this video
-        video = None
-        found_profile = None
-        for p in self._get_profiles():
-            cs = self._child_store(p["id"])
-            v = cs.get_video(raw_id)
-            if not v:
-                v = cs.find_video_fuzzy(raw_id)
-            if v and v['status'] == 'approved':
-                video = v
-                found_profile = p
-                break
-            if v and not video:
-                video = v
-                found_profile = p
+        video, found_profile = self._video_from_command(update.message.text)
         if not video:
             await update.effective_message.reply_text(self.tr("That video is no longer in the list."))
             return
@@ -602,9 +599,27 @@ class CommandsMixin:
             return
         cs = self._child_store(found_profile["id"])
         cs.update_status(video_id, "denied")
+        if self.on_video_change:
+            self.on_video_change()
         await update.effective_message.reply_text(
-            _md(self.tr("Approval removed: {title}\nThe video is no longer watchable.", title=video["title"])), parse_mode=MD,
-        )
+            self.tr("Approval removed: {title}\nThe video is no longer watchable.", title=video["title"]))
+
+    async def _cmd_setcat(self, update: Update, context: Context) -> None:
+        """/edu_ID or /fun_ID: move an approved video to that category."""
+        if not self._check_admin(update):
+            return
+        text = update.message.text.strip().lstrip("/")
+        cat = "edu" if text.lower().startswith("edu_") else "fun"
+        video, found_profile = self._video_from_command(text)
+        if not video or video['status'] != 'approved':
+            await update.effective_message.reply_text(self.tr("That video is not approved, so it has no category."))
+            return
+        cs = self._child_store(found_profile["id"])
+        cs.set_video_category(video['video_id'], cat)
+        if self.on_video_change:
+            self.on_video_change()
+        await update.effective_message.reply_text(
+            self.tr("Moved to {category}: {title}", category=self.cat_label(cat), title=video["title"]))
 
     # --- /watch command ---
 

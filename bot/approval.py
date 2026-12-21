@@ -186,15 +186,21 @@ class ApprovalMixin:
             f"{_md_escape(status_label)}\n\n"
             f"**{_md_escape(video['title'])}**\n"
             f"{_md_escape(video['channel_name'])}\n"
-            f"{_md_escape(yt_link)}"
+            f"{_md_escape(yt_link)}\n\n"
+            f"{_md_escape(self._undo_hint(video_id, cat))}"
         )
-        reply_markup = Keyboard([[
-            Button(self.tr("Revoke"), callback_data=f"revoke:{profile_id}:{video_id}"),
-        ]])
+        reply_markup = None
         try:
             await query.edit_message_caption(caption=result_text, reply_markup=reply_markup, parse_mode=MD)
         except Exception:
             await query.edit_message_text(text=result_text, reply_markup=reply_markup, parse_mode=MD)
+
+    def _undo_hint(self, video_id: str, category: str) -> str:
+        """The commands that revoke an approval or move it to the other category."""
+        other = "edu" if category == "fun" else "fun"
+        cmd_id = video_id.replace("-", "_")
+        return self.tr("Revoke: /revoke_{cmd_id}\nMove to {category}: /{other}_{cmd_id}",
+                       cmd_id=cmd_id, category=self.cat_label(other), other=other)
 
     def _approved_markup(self, profile_id: str, video_id: str, category: str) -> Keyboard:
         """Buttons left on an approved video: revoke it, or move it to the other category."""
@@ -344,14 +350,11 @@ class ApprovalMixin:
             f"**{_md_escape(video['title'])}**\n"
             f"{_md_escape(details)}\n"
             f"{_md_escape(yt_link)}"
+            + (f"\n\n{_md_escape(self._undo_hint(video_id, (cs.get_video(video_id) or {}).get('category') or 'fun'))}"
+               if approved else "")
         )
-
-        if approved:
-            video = cs.get_video(video_id)
-            cur_cat = video.get("category", "fun") if video else "fun"
-            reply_markup = self._approved_markup(profile_id, video_id, cur_cat)
-        else:
-            reply_markup = None
+        # No follow-up choices: Revoke and Move are commands (/revoke_<id>, /approved).
+        reply_markup = None
 
         try:
             await query.edit_message_caption(caption=result_text, reply_markup=reply_markup, parse_mode=MD)

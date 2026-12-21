@@ -38,9 +38,11 @@ Each request comes with a poll of these choices (the codes in brackets are used 
 - **Allow the whole channel as Educational / Fun**: allowlist the channel with that category and approve the video
 - **Block the channel** (`B 12`): blocklist the channel and deny the video
 
-After you choose, the request message is edited to show the outcome, and two choices remain:
-- **Revoke** (`R 13`): revoke approval (the video becomes denied)
-- **Move to Educational** / **Move to Fun**: switch the video's category without revoking
+After you choose, the poll closes and the request message is edited to show the outcome. An approved video's message ends with two commands, ready to send:
+- `/revoke_<id>`: revoke approval (the video becomes denied)
+- `/edu_<id>` or `/fun_<id>`: move the video to the other category without revoking
+
+The `<id>` is the video's YouTube id, with any `-` written as `_`. `/approved` lists the `/revoke_` command of every approved video.
 
 ## Channel Management
 

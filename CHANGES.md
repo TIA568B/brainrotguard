@@ -252,3 +252,9 @@ The user's commit 62761ae (one player for the whole visit) replaces the `/toddle
 - Only votes from `BRG_SIGNAL_ADMIN` numbers count, in the chat the poll was sent to (the group, a direct message, or the linked phone's own votes); votes on polls the bot did not create, cleared votes and votes on closed polls are ignored.
 - Menus with one choice or more than 10 keep reply codes. If creating a poll fails, the codes are sent instead. `BRG_SIGNAL_POLLS=0` turns polls off.
 - Code: `bot/signal_bot.py` (`extract_admin_vote`, `ReplyCodes.set_poll`/`resolve_vote`, `SignalBot.dispatch_vote`), `Keyboard.question` in `bot/ui.py`. Tests: the poll tests at the end of `tests/test_signal_bot.py`.
+
+## No follow-up poll after a decision
+
+- Approving from a request no longer offers a second poll (Revoke / Move). The edited request ends with the commands instead: `Revoke: /revoke_<id>` and `Move to Fun: /fun_<id>` (or `/edu_<id>`).
+- New commands `/edu_<id>` and `/fun_<id>` move an approved video to that category (`_cmd_setcat` in `bot/commands.py`). `/revoke_<id>` now also refreshes the child's view straight away, and replies in plain text.
+- Tests: `tests/test_approval_buttons.py`, `test_request_comes_with_a_poll_and_a_vote_decides` in `tests/test_signal_bot.py`.
