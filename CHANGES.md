@@ -170,3 +170,16 @@ Cause of "opens at the bottom": the service worker pre-cached `/static/toddler.c
 - Tests: 401 pass in Docker (`--network none`). New: no arrows, cache-busted URLs, fixed layer CSS, service worker excludes toddler files.
 - Staging, headless Chromium, iPad UA, touch, 1024x768 and 768x1024, YouTube stubbed: tap a tile gives layer at (0,0) full viewport, `position: fixed`, scrollY 0, body overflow hidden, the layer is the top element at centre and all four corners, page content `visibility: hidden`, iframe `autoplay=1&mute=1&playsinline=1` with sandbox kept, 0 arrow buttons, 6 dots of 88x88, no CSP violation. Shots in `/home/dc/.kiro/crew/scratch/869091bd/shots/`.
 - NOT verified (needs the real tablet): real autoplay and unmute on iPad Safari and Android Chrome, the real YouTube embed, whether the old service worker updates on the tablet (one reload is needed).
+
+## Home-screen app: installable PWA (branch `kidsafe-signal`)
+
+Request: KidSafe as a tablet app (iPad Safari "Add to Home Screen", Android Chrome "Install app") that opens on the toddler view.
+
+- Manifest (`web/static/manifest.webmanifest`, served at `/manifest.webmanifest` as `application/manifest+json`, no login needed): name and short_name `KidSafe`, `start_url` `/toddler?source=pwa` (the marker tells an app launch from a browser visit), scope `/`, `display: standalone`, `display_override: [fullscreen, standalone]`, `orientation: any`, theme and background `#000000` (the toddler view), icons 192, 512 and a maskable 512. A toddler profile lands on the toddler home; any other profile is sent to `/` by the existing redirect.
+- Icons: a smiling yellow face on black, drawn by `prod/make_pwa_icons.py` (Pillow, no outside assets): `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (face inside the safe zone), `apple-touch-icon.png` (180, opaque), `offline.png`.
+- iOS: `toddler_base.html` and `base.html` carry `apple-mobile-web-app-capable`, status bar `black-translucent`, title `KidSafe`, `apple-touch-icon` 180 and `viewport-fit=cover`. `toddler.css` pads the body, the player's Home button and the end screen with `env(safe-area-inset-*)`.
+- Service worker: same scope `/` and same rules (toddler.css/js never cached, navigations network-first, only `/static/*` and the manifest cached, no API, gate or video data). New: cache names `v6`; a failed or timed-out navigation shows `/static/offline.html` (a cloud with a cross and one big reload button, no text, no links; it reloads itself when the network returns) instead of the English text page, which stays as the last resort. The toddler pages now register the worker too (`/static/pwa.js`, a file, so no inline script); before, only the adult pages did.
+- Standalone safety: no `target=_blank`, `window.open` or external link on any toddler page (a test checks this). Gate, player and settings have a Home link to `/toddler`; the settings page got a Home tile (it had only Lock). The adult gate is unchanged.
+- CSP changes: none. `manifest-src 'self'` and `worker-src 'self'` were already present.
+- Tests: `tests/test_pwa.py` (9), and the service worker test now expects `v6`.
+- A tablet with the old worker needs one reload.

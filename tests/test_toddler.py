@@ -411,4 +411,4 @@ def test_service_worker_never_caches_the_toddler_player_files():
     from pathlib import Path
     sw = (Path(__file__).resolve().parent.parent / "web/static/service-worker.js").read_text()
     assert '"/static/toddler.css",' not in sw
-    assert 'url.pathname === "/static/toddler.css"' in sw and "static-v5" in sw
+    assert 'url.pathname === "/static/toddler.css"' in sw and "static-v6" in sw

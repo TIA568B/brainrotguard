@@ -73,3 +73,8 @@ html.tplaying, body.tplaying { overflow: hidden; overscroll-behavior: none; }
 body.tplaying > :not(.tplayer) { visibility: hidden; }   /* nothing of the page shows or takes taps behind the player */
 .tspeaker { background: #00e5ff; font-size: 16vmin; }
 @media (orientation: portrait) { .tendgrid { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); } }
+
+/* Home-screen app: keep tiles and buttons out from under the notch, status bar and home bar (viewport-fit=cover). */
+body.toddler { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.tplayer .tback { top: calc(2vmin + env(safe-area-inset-top, 0px)); left: calc(2vmin + env(safe-area-inset-left, 0px)); }
+.tend { padding: calc(var(--gap) + env(safe-area-inset-top, 0px)) calc(var(--gap) + env(safe-area-inset-right, 0px)) calc(var(--gap) + env(safe-area-inset-bottom, 0px)) calc(var(--gap) + env(safe-area-inset-left, 0px)); }

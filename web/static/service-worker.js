@@ -1,5 +1,5 @@
-const STATIC_CACHE = "brainrotguard-static-v5";
-const RUNTIME_CACHE = "brainrotguard-runtime-v5";
+const STATIC_CACHE = "brainrotguard-static-v6";
+const RUNTIME_CACHE = "brainrotguard-runtime-v6";
 // A navigation that never resolves looks identical to a frozen app: the cached
 // shell paints and nothing else ever happens. Bound it so the origin being
 // unreachable surfaces as an error page instead of an infinite splash screen.
@@ -15,6 +15,12 @@ const STATIC_ASSETS = [
   "/static/bg-doodle.png",
   "/static/thumb-preview.js",
   "/static/csp-compat.js",
+  "/static/icon-192.png",
+  "/static/icon-512.png",
+  "/static/offline.html",
+  "/static/offline.css",
+  "/static/offline.js",
+  "/static/offline.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -72,7 +78,8 @@ async function handleNavigation(request) {
   try {
     return await fetch(request, { signal: controller.signal });
   } catch (err) {
-    return unreachableResponse();
+    // Friendly picture page for a toddler; the text page below is only the last resort.
+    return (await caches.match("/static/offline.html")) || unreachableResponse();
   } finally {
     clearTimeout(timer);
   }
