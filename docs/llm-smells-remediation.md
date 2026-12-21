@@ -94,7 +94,20 @@ planned.
 4. **Log messages** in `main.py` and `bot/telegram_bot.py` use → in
    `logger.info` lines. Only operators read these, so leave them.
 
-## Phase 3: web styles (low priority)
+## Phase 3: web styles (done)
+
+Steps 1–4 are done. `h3.section-title` is a size smaller than `h2` so that
+sub-headings still read as such without capitals. The plan's scan missed the
+mobile search button, which was a 🔍 written as an HTML entity. It is now a
+line icon in the same style as the menu icons, with an accessible label.
+
+Still open:
+- The "Hide" pill buttons (`.section-collapse-btn`) are still small uppercase
+  letter-spaced text.
+- The ⏰ on the time's-up screens (`timesup.html`, `watch.html`) and the emoji
+  in the toddler pages were left alone. Children see these screens.
+- The hero banner (`.hero-channel`) didn't render with the sample data, so
+  that change was not checked on screen.
 
 The web UI copy is plain and specific, with no marketing language, so only
 the styles need work.

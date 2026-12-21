@@ -53,7 +53,7 @@ header {
     display: flex;
     align-items: center;
     gap: 1rem;
-    background: linear-gradient(135deg, rgba(26, 26, 62, 0.72) 0%, rgba(15, 15, 35, 0.6) 100%);
+    background: var(--bg-base);
     padding-top: calc(0.625rem + var(--safe-top));
     padding-right: max(calc(1.5rem + var(--safe-right)), calc((100% - 75rem) / 2 + 1.5rem));
     padding-bottom: 0.625rem;
@@ -62,8 +62,6 @@ header {
     position: sticky;
     top: 0;
     z-index: 100;
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
 }
 
 .logo {
@@ -119,10 +117,15 @@ footer a:hover {
 .search-toggle {
     background: none;
     border: none;
-    font-size: 1.65rem;
+    color: var(--text-primary);
     cursor: pointer;
     padding: 0.25rem;
-    line-height: 1;
+    line-height: 0;
+}
+
+.search-toggle-icon {
+    width: 1.5rem;
+    height: 1.5rem;
 }
 
 /* === Header Search === */
@@ -159,12 +162,16 @@ footer a:hover {
 /* === Shared Primary Button === */
 .btn-primary {
     font-weight: 600;
-    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
+    background: var(--accent);
     color: white;
     border: none;
     border-radius: var(--radius-btn);
     cursor: pointer;
     transition: transform 0.15s, opacity 0.15s;
+}
+
+.btn-primary:hover {
+    background: var(--accent-dark);
 }
 
 .btn-primary:active {
@@ -189,12 +196,16 @@ main {
 
 /* === Section Titles === */
 .section-title {
-    font-size: 18px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 20px;
+}
+
+h3.section-title {
+    font-size: 17px;
     font-weight: 600;
     color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    margin-bottom: 20px;
 }
 
 .section-header {
@@ -514,16 +525,15 @@ main {
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    backdrop-filter: blur(10px);
 }
 
 .request-status-badge-pending {
-    background: rgba(239, 179, 71, 0.9);
+    background: rgb(239, 179, 71);
     color: #1b1406;
 }
 
 .request-status-badge-approved {
-    background: rgba(212, 66, 46, 0.88);
+    background: rgb(212, 66, 46);
     color: #fff4ef;
 }
 
@@ -1193,11 +1203,9 @@ main {
 }
 
 .sidebar-title {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
-    color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: 1px;
+    color: var(--text-muted);
     margin-bottom: 12px;
 }
 
@@ -1499,10 +1507,8 @@ main {
 
 .hero-channel {
     display: inline-block;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
     color: var(--accent);
     margin-bottom: 8px;
 }
@@ -2324,11 +2330,9 @@ main {
 }
 
 .avatar-dd-label {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
-    color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    color: var(--text-muted);
     margin-bottom: 8px;
 }
 

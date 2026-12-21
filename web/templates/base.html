@@ -28,7 +28,7 @@
         </div>
         {% if child_name and search_enabled and not toddler_locked %}
         <div class="search-dropdown-wrap">
-            <button type="button" class="search-toggle" data-action="toggle-search">&#x1F50D;</button>
+            <button type="button" class="search-toggle" data-action="toggle-search" aria-label="{{ t('Search YouTube') }}"><svg class="search-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
             <div class="search-dropdown">
                 <div class="avatar-dd-label">{{ t("Search YouTube") }}</div>
                 <form action="/search" method="GET" class="search-dd-form">
