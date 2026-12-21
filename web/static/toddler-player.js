@@ -13,6 +13,7 @@
 
     var tap = document.getElementById('tp-tap');
     var big = document.getElementById('tp-big');
+    var toggle = document.getElementById('tp-toggle');
     var seek = document.getElementById('tp-seek');
     var scrub = document.getElementById('tp-scrub');
     var next = document.getElementById('tp-next');
@@ -33,7 +34,10 @@
     var timesUpShown = false;
     var openSeq = 0;
 
-    function setState(s) { root.setAttribute('data-state', s); }
+    function setState(s) {
+        root.setAttribute('data-state', s);
+        if (toggle) toggle.setAttribute('aria-label', s === 'playing' ? 'Pause' : s === 'ended' ? 'Play again' : 'Play');
+    }
     function state() { return root.getAttribute('data-state'); }
     function now() { try { var t = player.getCurrentTime(); return t > 0 ? t : 0; } catch (e) { return 0; } }
     function duration() { try { var d = player.getDuration(); return d > 0 ? d : 0; } catch (e) { return 0; } }
@@ -282,11 +286,14 @@
         unmute();
     }
 
-    tap.addEventListener('click', function () {
+    function playPause() {
         if (!player || !started) return;
         if (state() === 'playing') player.pauseVideo(); else play();
-    });
+    }
+
+    tap.addEventListener('click', playPause);
     big.addEventListener('click', play);
+    toggle.addEventListener('click', playPause);   // the small button left of the scrub bar
 
     // Video cards anywhere on the page: home grid, a channel, the suggestions row.
     document.addEventListener('click', function (e) {

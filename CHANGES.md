@@ -288,3 +288,8 @@ The user's commit 62761ae (one player for the whole visit) replaces the `/toddle
 - A running timer counts as a time budget: `/toddler/play` and the heartbeat return the smaller of the budget and the timer, so both players count down to it locally. Once it has gone off: toddler home shows bedtime, play/shuffle/channels answer sleep, `/watch` shows "Time's up for today", the heartbeat answers 403.
 - Regular watch page: the play-time counter now runs with no daily limit too, so heartbeats are sent and a stop reaches the page. Side effect: watch time on that page is now recorded with no limit set (before, nothing was sent). The "Time's Up" overlay is now always on the page.
 - Tests: `tests/test_playback_stop.py` (23). Checked in a browser with a stand-in YouTube player: a 12 s timer stopped the toddler video at 11 s and home showed bedtime; `/kill` stopped a playing toddler video in 7.5 s and showed the closed screen; on the regular watch page a timer set mid-video was picked up by the heartbeat and stopped it at 14.4 s of 15.
+
+## Toddler player: play/pause button by the scrub bar
+
+- A round white play/pause button now sits to the left of the scrub bar. It shows play when paused and replay when the video has finished, and is labelled for screen readers. Tapping the video and the big centre button work as before. Like the scrub bar, it is shown only while the video is paused or finished.
+- Checked in a browser at tablet size, landscape and portrait, with a stand-in YouTube player: pause by tapping the video, play from the new button, the big button still works, and replay after the end.

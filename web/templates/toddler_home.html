@@ -68,8 +68,15 @@
     </button>
 
     <div class="tp-bottom">
-        <div class="tp-scrub" id="tp-scrub">
-            <input type="range" id="tp-seek" min="0" max="1000" step="1" value="0" aria-label="{{ t('Position') }}">
+        <div class="tp-controls">
+            <button type="button" class="tp-toggle" id="tp-toggle" aria-label="{{ t('Play') }}">
+                <svg class="tp-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                <svg class="tp-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+                <svg class="tp-icon-replay" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+            </button>
+            <div class="tp-scrub" id="tp-scrub">
+                <input type="range" id="tp-seek" min="0" max="1000" step="1" value="0" aria-label="{{ t('Position') }}">
+            </div>
         </div>
         <div class="tp-next" id="tp-next"></div>
     </div>

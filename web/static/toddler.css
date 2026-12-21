@@ -131,14 +131,23 @@ body.tp-open { overflow: hidden; overscroll-behavior: none; }
     box-shadow: 0 1vmin 4vmin rgba(0, 0, 0, .5); }
 .tp-big:active { transform: translate(-50%, -50%) scale(0.94); }
 .tp-big svg { width: 55%; height: 55%; fill: #fff; }
-.tp-icon-replay { display: none; }
+.tp-icon-replay, .tp-icon-pause { display: none; }
 .tplayer[data-state="ended"] .tp-icon-play { display: none; }
 .tplayer[data-state="ended"] .tp-icon-replay { display: block; }
+.tplayer[data-state="playing"] .tp-toggle .tp-icon-play { display: none; }
+.tplayer[data-state="playing"] .tp-toggle .tp-icon-pause { display: block; }
 
 .tp-bottom { left: 0; right: 0; bottom: 0; padding: 0 var(--gap) var(--gap); display: flex; flex-direction: column; gap: var(--gap); }
 
+/* Play/pause to the left of the scrub bar (the big centre button and tapping the video work too). */
+.tp-controls { display: flex; align-items: center; gap: var(--gap); }
+.tp-toggle { flex: none; width: 13vmin; height: 13vmin; padding: 0; border-radius: 50%; border: 0; background: #fff;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.tp-toggle:active { transform: scale(0.94); }
+.tp-toggle svg { width: 55%; height: 55%; fill: #000; }
+
 /* Scrub bar: a thick track and a thumb big enough for a small finger. */
-.tp-scrub { --pct: 0%; padding: 2vmin 0; }
+.tp-scrub { --pct: 0%; padding: 2vmin 0; flex: 1; min-width: 0; }
 .tp-scrub input { -webkit-appearance: none; appearance: none; width: 100%; height: 9vmin; margin: 0; background: transparent; cursor: pointer; touch-action: none; }
 .tp-scrub input:focus { outline: none; }
 .tp-scrub input::-webkit-slider-runnable-track { height: 2.4vmin; border-radius: 2vmin;
