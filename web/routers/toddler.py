@@ -1,6 +1,7 @@
 """Toddler tablet view (ages 2-4) and its parent gate (maths + language problem)."""
 
 import random
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -11,6 +12,7 @@ from web.deps import get_child_store
 from web.helpers import (VIDEO_ID_RE, base_ctx, get_category_time_info, get_csrf_token, get_schedule_info,
                          get_time_limit_info, resolve_video_category, validate_csrf)
 from web.shared import limiter, templates
+from youtube.extractor import AVATAR_ALLOWED_HOSTS
 
 router = APIRouter()
 MAX_TILES = 120      # the home grid scrolls; thumbnails load lazily
@@ -57,6 +59,16 @@ def _channel_keys(state, profile_id: str) -> dict[str, str]:
     cache = get_profile_cache(state, profile_id)
     names = cache.get("id_to_name", {})
     return {key: names.get(key, key) for key in cache.get("channels", {})}
+
+
+def _channel_logo(state, profile_id: str, key: str) -> str:
+    """The channel's logo URL from the channel cache, or "" (only https on the avatar CDN)."""
+    for v in get_profile_cache(state, profile_id).get("channels", {}).get(key) or []:
+        url = v.get("channel_avatar") or ""
+        if url:
+            parts = urlparse(url)
+            return url if parts.scheme == "https" and parts.hostname in AVATAR_ALLOWED_HOSTS else ""
+    return ""
 
 
 def pick_suggestions(videos: list[dict], current: dict, n: int = SUGGESTIONS) -> list[dict]:
@@ -121,7 +133,7 @@ async def toddler_home(request: Request, v: str = ""):
 
 @router.get("/toddler/channels")
 async def toddler_channels(request: Request):
-    """The child's channels, each with up to 4 thumbnails of what it has to play."""
+    """The child's channels, each with up to 4 thumbnails of what it has to play and its logo."""
     profile = _profile(request)
     if not profile or not profile.get("toddler_mode"):
         return JSONResponse({"error": "not_found"}, status_code=404)
@@ -138,6 +150,7 @@ async def toddler_channels(request: Request):
                 "key": key,
                 "name": name,
                 "thumbs": [v["thumbnail_url"] for v in videos if v.get("thumbnail_url")][:4],
+                "logo": _channel_logo(state, cs.profile_id, key),
             })
     return JSONResponse({"channels": channels})
 

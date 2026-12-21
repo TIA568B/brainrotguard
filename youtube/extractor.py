@@ -15,6 +15,11 @@ THUMB_ALLOWED_HOSTS = frozenset({
     "i4.ytimg.com", "i9.ytimg.com", "img.youtube.com",
 })
 
+# Hosts that serve channel avatars (logos)
+AVATAR_ALLOWED_HOSTS = frozenset({"yt3.googleusercontent.com", "yt3.ggpht.com"})
+AVATAR_SIZE = 240
+_AVATAR_SIZE_RE = re.compile(r"=s\d+[^/=]*$")
+
 # Regex to extract video ID from various YouTube URL formats
 YOUTUBE_URL_PATTERN = re.compile(
     r'(?:https?://)?(?:www\.)?(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/shorts/)([a-zA-Z0-9_-]{11})'
@@ -42,6 +47,31 @@ def _safe_thumbnail(url: Optional[str], video_id: str) -> str:
     if video_id and _VIDEO_ID_RE.match(video_id):
         return f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
     return ""
+
+
+def channel_avatar(info: Optional[dict]) -> str:
+    """The channel's logo from a channel page's info dict (yt-dlp), at AVATAR_SIZE px; "" if none.
+
+    yt-dlp lists the avatar among the page's thumbnails ("avatar_uncropped", else a square one);
+    banners are wide and are skipped. Only https URLs on the avatar CDN are returned.
+    """
+    thumbs = [t for t in (info or {}).get("thumbnails") or [] if isinstance(t, dict) and t.get("url")]
+    pick = next((t for t in thumbs if t.get("id") == "avatar_uncropped"), None)
+    if not pick:
+        squares = [t for t in thumbs if t.get("width") and t.get("width") == t.get("height")]
+        pick = max(squares, key=lambda t: t["width"], default=None)
+    if not pick:
+        return ""
+    url = str(pick["url"])
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return ""
+    if parsed.scheme != "https" or parsed.hostname not in AVATAR_ALLOWED_HOSTS:
+        return ""
+    if _AVATAR_SIZE_RE.search(url):
+        url = _AVATAR_SIZE_RE.sub(f"=s{AVATAR_SIZE}-c-k-c0x00ffffff-no-rj", url)
+    return url
 
 
 def extract_video_id(url_or_id: str) -> Optional[str]:
@@ -230,6 +260,7 @@ def _fetch_from_channel_page(channel_id: str, channel_name: str, max_results: in
                 return []
             # Channel name from playlist metadata (entries lack it in flat mode)
             resolved_name = results.get('channel', results.get('uploader', channel_name))
+            avatar = channel_avatar(results)
             videos = []
             for entry in results['entries']:
                 if not entry:
@@ -246,6 +277,7 @@ def _fetch_from_channel_page(channel_id: str, channel_name: str, max_results: in
                     'timestamp': entry.get('timestamp'),
                     'view_count': entry.get('view_count'),
                     'is_short': _is_short_url(entry.get('url')),
+                    'channel_avatar': avatar,
                 })
             return videos
     except Exception as e:

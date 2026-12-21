@@ -357,6 +357,17 @@
             grid.appendChild(img);
         });
         a.appendChild(grid);
+        if (/^https:\/\//.test(ch.logo || '')) {      // the channel's logo, centred over the collage
+            var logo = document.createElement('img');
+            logo.className = 'tchan-logo';
+            logo.alt = '';
+            logo.draggable = false;
+            logo.decoding = 'async';
+            logo.referrerPolicy = 'no-referrer';
+            logo.onerror = function () { logo.remove(); };
+            logo.src = ch.logo;
+            a.appendChild(logo);
+        }
         return a;
     }
 

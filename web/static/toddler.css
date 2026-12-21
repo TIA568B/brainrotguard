@@ -46,6 +46,9 @@ body[data-view="channels"] .tbtn-chan { visibility: hidden; }
 .tcollage-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tcollage-3, .tcollage-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
 .tcollage-3 img:first-child { grid-row: 1 / 3; }
+.tchan-logo { position: absolute; left: 50%; top: 50%; height: 62%; aspect-ratio: 1; transform: translate(-50%, -50%);
+    border-radius: 50%; object-fit: cover; background: #fff; pointer-events: none;
+    box-shadow: 0 0 0 1.2vmin var(--card-ring, #fff), 0 1vmin 3vmin rgba(0, 0, 0, 0.6); }
 .tbtn { min-width: 22vmin; min-height: 22vmin; display: flex; align-items: center; justify-content: center; font-size: 12vmin;
     background: #fff; color: #000; border: 1.2vmin solid #ffd60a; border-radius: 4vmin; text-decoration: none; cursor: pointer; font-weight: 800; }
 .tbtn-off { visibility: hidden; }
