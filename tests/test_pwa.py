@@ -21,11 +21,11 @@ def test_manifest_served_and_valid(store):
     r = c.get("/manifest.webmanifest")
     assert r.status_code == 200 and "application/manifest+json" in r.headers["content-type"]
     m = json.loads(r.text)
-    assert m["name"] == "KidSafe" and m["short_name"] == "KidSafe"
+    assert m["name"] == "Watch" and m["short_name"] == "Watch"
     assert m["start_url"].startswith("/toddler?") and m["scope"] == "/"
     assert m["display"] == "standalone" and m["display_override"] == ["fullscreen", "standalone"]
     assert m["orientation"] == "any"
-    assert m["theme_color"] == m["background_color"] == "#000000"
+    assert m["theme_color"] == m["background_color"] == "#0e0d14"
     purposes = {(i["sizes"], i.get("purpose")) for i in m["icons"]}
     assert {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")} <= purposes
 
@@ -53,7 +53,7 @@ def test_toddler_pages_have_pwa_tags_and_registration(store, path):
     assert 'rel="apple-touch-icon" href="/static/apple-touch-icon.png"' in h
     assert 'name="apple-mobile-web-app-capable" content="yes"' in h
     assert 'name="apple-mobile-web-app-status-bar-style" content="black-translucent"' in h
-    assert 'name="apple-mobile-web-app-title" content="KidSafe"' in h
+    assert 'name="apple-mobile-web-app-title" content="Watch"' in h
     assert "viewport-fit=cover" in h
     assert '<script src="/static/pwa.js"></script>' in h
 
@@ -64,7 +64,7 @@ def test_register_script_and_normal_pages(store):
     c = _client(store)
     store.set_toddler_mode("kid", False)
     h = c.get("/").text
-    assert "viewport-fit=cover" in h and 'content="KidSafe"' in h
+    assert "viewport-fit=cover" in h and 'content="Watch"' in h
     assert "serviceWorker.register" in h
 
 

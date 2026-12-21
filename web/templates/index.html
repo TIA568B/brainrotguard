@@ -24,8 +24,8 @@
 <div class="home-status-row">
     {% set time_budget_pct = ((time_info.used_min / time_info.limit_min) * 100) if time_info.limit_min > 0 else 0 %}
     {% set time_budget_pct_clamped = [time_budget_pct, 100] | min %}
-    {% set time_budget_hue = 120 - (time_budget_pct_clamped * 1.2) %}
-    <a href="/activity" class="time-budget {% if time_info.remaining_min < 15 %}time-budget-low{% endif %}" data-style="--time-budget-pct: {{ time_budget_pct_clamped }}%; --time-budget-fill: hsl({{ time_budget_hue }}, 72%, 46%);">
+    {% set time_budget_hue = 141 - (time_budget_pct_clamped * 1.41) %}
+    <a href="/activity" class="time-budget {% if time_info.remaining_min < 15 %}time-budget-low{% endif %}" data-style="--time-budget-pct: {{ time_budget_pct_clamped }}%; --time-budget-fill: hsl({{ time_budget_hue }}, 78%, 76%);">
         <div class="time-budget-summary">
             {% if time_info.exceeded %}
             <span class="time-budget-primary time-low">{{ t("No time remaining today") }}</span>
