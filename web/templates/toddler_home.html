@@ -22,7 +22,6 @@
 </main>
 <nav class="tbar" aria-label="{{ t('Pages') }}">
     {% if last > 0 %}
-    <a class="tbtn tprev{% if page == 0 %} tbtn-off{% endif %}" id="tprev" href="/toddler?page={{ [page - 1, 0]|max }}&amp;seed={{ seed }}" aria-label="{{ t('Back') }}">&#x2B05;&#xFE0F;</a>
     <div class="tdots">
         {% for pg in pages %}
         <a class="tdotlink{% if loop.index0 == page %} on{% endif %}" href="/toddler?page={{ loop.index0 }}&amp;seed={{ seed }}" aria-label="{{ t('Page') }} {{ loop.index }}"{% if loop.index0 == page %} aria-current="page"{% endif %}><span class="tdot"></span></a>
@@ -30,10 +29,7 @@
     </div>
     {% endif %}
     <a class="tbtn tbtn-gear" href="/toddler/gate" aria-label="{{ t('Settings') }}">&#x2699;&#xFE0F;</a>
-    {% if last > 0 %}
-    <a class="tbtn tnext{% if page == last %} tbtn-off{% endif %}" id="tnext" href="/toddler?page={{ [page + 1, last]|min }}&amp;seed={{ seed }}" aria-label="{{ t('Next') }}">&#x27A1;&#xFE0F;</a>
-    {% endif %}
 </nav>
 {% include "_toddler_player.html" %}
-<script src="/static/toddler.js"></script>
+<script src="/static/toddler.js?v={{ toddler_v }}"></script>
 {% endblock %}

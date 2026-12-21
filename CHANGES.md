@@ -156,3 +156,17 @@ Verification:
 - Tests in Docker, no network: 382 pass (was 374; 8 new in `tests/test_toddler.py`: 6-page cap, 8 per page, random order per load, fixed seed, injectable seed, short content hides pages and dots, no "load more", only approved content, labels, CSP strict).
 - Staging copy (`security/refresh_staging.sh`, `127.0.0.1:18080`) with 60 synthetic approved and 5 pending videos: `/toddler` gives 6 pages x 8 tiles, no pending ids, two loads give different orders, CSP header present. Screenshots with headless Chromium at 1280x800 and 800x1280: one page fills the screen, no scroll.
 - Not checked: a real tablet, real thumbnails (synthetic tiles have none), swipe on a touch screen, a JS-off browser (checked by the markup only).
+
+## Toddler player fix: full screen, autoplay, no page arrows (branch `kidsafe-signal`)
+
+Cause of "opens at the bottom": the service worker pre-cached `/static/toddler.css` and served it stale-while-revalidate, so a tablet kept an old CSS without the `.tplayer` rules. The player layer was then a plain block after the tiles.
+
+- Service worker (`web/static/service-worker.js`): `toddler.css` removed from the pre-cache, `toddler.css` and `toddler.js` are never served from cache, cache names bumped to `v5` (old caches are deleted on activate).
+- Cache busting: `/static/toddler.css?v=HASH` and `/static/toddler.js?v=HASH` (`toddler_v` template global in `web/shared.py`, sha256 of both files).
+- Layer: `position: fixed`, all four edges 0, `100vh` then `100dvh` then `100svh`, `z-index: 2147483647`, `touch-action: none`. While open, `html` and `body` get `overflow: hidden` and everything else on the page is `visibility: hidden`.
+- Autoplay: the iframe is built inside the tap with `autoplay=1&mute=1&playsinline=1`. On ready: `playVideo()`, then `unMute()`. If still muted after 0.9 s, one giant speaker button shows and unmutes on tap. The YouTube API script is now fetched when `/toddler` loads. `requestFullscreen` is gone: the fixed layer is the full screen.
+- Home: the back and forward arrow buttons are removed (markup, CSS, JS, tests). Swipe, arrow keys and the six dots stay. Dots are 88px tap targets. The gear is pushed right.
+- CSP: no change. No inline script or style. `mute=1` is an iframe URL parameter only.
+- Tests: 401 pass in Docker (`--network none`). New: no arrows, cache-busted URLs, fixed layer CSS, service worker excludes toddler files.
+- Staging, headless Chromium, iPad UA, touch, 1024x768 and 768x1024, YouTube stubbed: tap a tile gives layer at (0,0) full viewport, `position: fixed`, scrollY 0, body overflow hidden, the layer is the top element at centre and all four corners, page content `visibility: hidden`, iframe `autoplay=1&mute=1&playsinline=1` with sandbox kept, 0 arrow buttons, 6 dots of 88x88, no CSP violation. Shots in `/home/dc/.kiro/crew/scratch/869091bd/shots/`.
+- NOT verified (needs the real tablet): real autoplay and unmute on iPad Safari and Android Chrome, the real YouTube embed, whether the old service worker updates on the tablet (one reload is needed).

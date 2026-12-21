@@ -285,15 +285,16 @@ def test_home_has_no_load_more_and_no_unapproved(store):
     assert not any(i.startswith("pen") for i in _ids(html)) and "Secret" not in html
 
 
-def test_home_arrows_and_dots_have_labels_and_csp_stays_strict(store):
+def test_home_has_no_arrow_buttons_dots_have_labels_and_csp_stays_strict(store):
     _fill(store, 20)
     r = _client(store).get("/toddler")
     html = r.text
-    assert 'aria-label="Back"' in html and 'aria-label="Next"' in html
+    assert 'aria-label="Back"' not in html and 'aria-label="Next"' not in html
+    assert "tprev" not in html and "tnext" not in html and "tbtn-off" not in html
     assert re.findall(r'class="tdotlink[^"]*"[^>]*aria-label="Page \d"', html)
     csp = r.headers["content-security-policy"]
     assert "unsafe-inline" not in csp and "script-src 'self' 'nonce-" in csp
-    assert "<script>" not in html and 'src="/static/toddler.js"' in html
+    assert "<script>" not in html and 'src="/static/toddler.js?v=' in html
     assert " style=" not in html and " onclick=" not in html
 
 
@@ -304,7 +305,7 @@ def test_tiles_open_the_toddler_player_not_watch(store):
     html = _client(store).get("/toddler").text
     assert "/watch/" not in html
     assert 'href="/toddler/play/vid' in html and 'id="tplayer"' in html
-    assert 'src="/static/toddler.js"' in html and "<script>" not in html
+    assert 'src="/static/toddler.js?v=' in html and "<script>" not in html
 
 
 def test_player_page_autoplays_inside_toddler_view(store):
@@ -388,3 +389,26 @@ def test_player_endpoints_and_static_stay_reachable_while_locked(store):
     c = _client(store)
     assert c.get("/toddler/api/next/vid00000001").status_code == 200
     assert c.get("/static/toddler.js").status_code in (200, 404)  # test app may not mount /static
+
+
+def test_player_assets_are_cache_busted_and_player_is_a_fixed_full_screen_layer(store):
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent / "web/static"
+    html = _client(store).get("/toddler").text
+    assert re.search(r'/static/toddler\.css\?v=[0-9a-f]{10}"', html)
+    assert re.search(r'/static/toddler\.js\?v=[0-9a-f]{10}"', html)
+    css = (root / "toddler.css").read_text()
+    layer = re.search(r"\.tplayer \{[^}]*\}", css).group(0)
+    assert "position: fixed" in layer and "100dvh" in layer and "2147483647" in layer
+    assert "html.tplaying" in css and "tplaying > :not(.tplayer)" in css
+    js = (root / "toddler.js").read_text()
+    assert "autoplay=1&mute=1" in js and "playsinline=1" in js and "unMute" in js
+    assert "tprev" not in js and "tnext" not in js and "requestFullscreen" not in js
+    assert 'id="tspeaker"' in html
+
+
+def test_service_worker_never_caches_the_toddler_player_files():
+    from pathlib import Path
+    sw = (Path(__file__).resolve().parent.parent / "web/static/service-worker.js").read_text()
+    assert '"/static/toddler.css",' not in sw
+    assert 'url.pathname === "/static/toddler.css"' in sw and "static-v5" in sw

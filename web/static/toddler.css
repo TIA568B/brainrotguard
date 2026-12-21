@@ -23,8 +23,7 @@ main { flex: 1; padding: var(--gap); }
 .tbar { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); padding: var(--gap); }
 .tbtn { min-width: 22vmin; min-height: 22vmin; display: flex; align-items: center; justify-content: center; font-size: 12vmin;
     background: #fff; color: #000; border: 1.2vmin solid #ffe600; border-radius: 4vmin; text-decoration: none; cursor: pointer; font-weight: 800; }
-.tbtn-off { visibility: hidden; }
-.tbtn-gear { background: #333; color: #fff; }
+.tbtn-gear { background: #333; color: #fff; margin-left: auto; }
 .tgate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap); }
 .tdots { display: flex; gap: var(--gap); font-size: 9vmin; }
 .tdot { opacity: .45; } .tdot.on, .tdot.done { opacity: 1; }
@@ -47,7 +46,7 @@ body.toddler:has(.tpages) { height: 100vh; height: 100dvh; overflow: hidden; }
 .tpages .tile { min-height: 0; }
 .tpages .tsleep { margin: auto; }
 .tbar .tdots { flex: 1; justify-content: center; align-items: center; gap: 1vmin; }
-.tdotlink { display: flex; align-items: center; justify-content: center; min-width: 64px; min-height: 64px; text-decoration: none; }
+.tdotlink { display: flex; align-items: center; justify-content: center; min-width: 88px; min-height: 88px; text-decoration: none; }
 .tdotlink .tdot { display: block; width: 5vmin; height: 5vmin; min-width: 28px; min-height: 28px; border-radius: 50%;
     background: #fff; border: 0.8vmin solid #fff; opacity: .4; }
 .tdotlink.on .tdot { opacity: 1; background: #ffe600; border-color: #ffe600; }
@@ -58,7 +57,8 @@ body.toddler:has(.tpages) { height: 100vh; height: 100dvh; overflow: hidden; }
 .tbar .tdots { min-width: 0; }
 
 /* Player layer: fills the viewport, one big Home button, taps never reach the YouTube iframe. */
-.tplayer { position: fixed; inset: 0; z-index: 100; background: #000; }
+.tplayer { position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100vh; height: 100dvh; height: 100svh;
+    z-index: 2147483647; background: #000; overflow: hidden; touch-action: none; overscroll-behavior: none; transform: none; }
 .tplayer[hidden], .tend[hidden], .tbigplay[hidden] { display: none; }
 .tstage, .tstage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
 .tshield { position: absolute; inset: 0; }
@@ -69,5 +69,7 @@ body.toddler:has(.tpages) { height: 100vh; height: 100dvh; overflow: hidden; }
 .tendgrid { flex: 1; min-height: 0; align-content: stretch; grid-template-rows: repeat(2, minmax(0, 1fr)); grid-template-columns: repeat(3, 1fr); }
 .tendgrid .tile { min-height: 0; }
 .tend .thome { align-self: center; width: 16vmin; height: 16vmin; min-width: 64px; min-height: 64px; font-size: 8vmin; flex: none; }
-body.tplaying { overflow: hidden; }
+html.tplaying, body.tplaying { overflow: hidden; overscroll-behavior: none; }
+body.tplaying > :not(.tplayer) { visibility: hidden; }   /* nothing of the page shows or takes taps behind the player */
+.tspeaker { background: #00e5ff; font-size: 16vmin; }
 @media (orientation: portrait) { .tendgrid { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); } }
