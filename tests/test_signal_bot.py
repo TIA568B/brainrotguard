@@ -143,6 +143,7 @@ class FakeSignal:
         self.ids = 0
         self.ts = now_ms()
         self.calls = []
+        self.fail_polls = False
 
     async def rpc(self, request):
         body = await request.json()
@@ -151,7 +152,9 @@ class FakeSignal:
         if body["method"] == "send":
             self.sent.append({**body["params"], "_ts": self.ts})
         else:
-            self.calls.append(body)
+            self.calls.append({**body, "_ts": self.ts})
+        if body["method"] == "sendPollCreate" and self.fail_polls:
+            return web.json_response({"jsonrpc": "2.0", "id": body["id"], "error": {"code": -1, "message": "no"}})
         return web.json_response({"jsonrpc": "2.0", "id": body["id"], "result": {"timestamp": self.ts}})
 
     async def events(self, request):
@@ -194,12 +197,12 @@ def test_end_to_end_with_fake_daemon(store):
         site = web.TCPSite(runner, "127.0.0.1", 0)
         await site.start()
         port = site._server.sockets[0].getsockname()[1]
-        cfg = {"url": f"http://127.0.0.1:{port}", "account": ACC, "admins": [ACC, ADMIN2]}
+        cfg = {"url": f"http://127.0.0.1:{port}", "account": ACC, "admins": [ACC, ADMIN2], "polls": False}
         bot = SignalBot(cfg, video_store=store)
         await bot.start()
         try:
             fake.sent.clear()
-            # 1. approval request goes out with reply codes
+            # 1. approval request goes out with reply codes (polls are off here)
             store.add_video(video_id="abcdefghijk", title="Fish song", channel_name="Ch",
                             thumbnail_url=None, duration=60, profile_id="kid")
             await bot.notify_new_request(store.get_video("abcdefghijk", "kid"), profile_id="kid")
@@ -291,7 +294,8 @@ def test_group_end_to_end_with_fake_daemon(store):
         site = web.TCPSite(runner, "127.0.0.1", 0)
         await site.start()
         port = site._server.sockets[0].getsockname()[1]
-        cfg = {"url": f"http://127.0.0.1:{port}", "account": KIDSAFE, "admins": [YOU, PARTNER], "group": GROUP}
+        cfg = {"url": f"http://127.0.0.1:{port}", "account": KIDSAFE, "admins": [YOU, PARTNER], "group": GROUP,
+               "polls": False}
         bot = SignalBot(cfg, video_store=store)
         await bot.start()
 
@@ -404,3 +408,133 @@ def test_profile_name_is_set_once(store):
         assert len(calls) == 1 and calls[0][1]["givenName"] == "ApprovalBot"
     asyncio.run(run())
     assert signal_config_from_env({"BRG_SIGNAL_ACCOUNT": ACC})["name"] == "ApprovalBot"
+
+
+# --- choices as Signal polls ---
+
+def poll_vote(src, poll_ts, index, account=ACC, gid=None, sync=False):
+    vote = {"authorNumber": account, "targetSentTimestamp": poll_ts, "optionIndexes": [index], "voteCount": 1}
+    if sync:
+        e = note_to_self("", dest=account)
+        e["envelope"]["sourceNumber"] = account
+        e["envelope"]["syncMessage"]["sentMessage"].pop("message")
+        e["envelope"]["syncMessage"]["sentMessage"]["pollVote"] = vote
+        if gid:
+            e["envelope"]["syncMessage"]["sentMessage"]["groupInfo"] = {"groupId": gid}
+            e["envelope"]["syncMessage"]["sentMessage"].pop("destinationNumber")
+    else:
+        e = dm(src, None, pollVote=vote, **({"groupInfo": {"groupId": gid, "type": "DELIVER"}} if gid else {}))
+        e["envelope"]["dataMessage"].pop("message")
+    e["account"] = account
+    return e
+
+
+async def _fake_bot(store, **cfg_extra):
+    fake = FakeSignal(account=cfg_extra.get("account", ACC))
+    app = web.Application()
+    app.router.add_post("/api/v1/rpc", fake.rpc)
+    app.router.add_get("/api/v1/events", fake.events)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    port = site._server.sockets[0].getsockname()[1]
+    cfg = {"url": f"http://127.0.0.1:{port}", "account": ACC, "admins": [ACC, ADMIN2], **cfg_extra}
+    bot = SignalBot(cfg, video_store=store)
+    await bot.start()
+    return fake, bot, runner
+
+
+def test_extract_admin_vote():
+    from bot.signal_bot import extract_admin_vote
+    assert extract_admin_vote(poll_vote(ADMIN2, 55, 1), ACC, [ACC, ADMIN2])[:4] == (ADMIN2, ADMIN2, 55, 1)
+    assert extract_admin_vote(poll_vote(STRANGER, 55, 1), ACC, [ACC, ADMIN2]) is None
+    assert extract_admin_vote(poll_vote(ADMIN2, 55, 1, gid=OTHER_GROUP), ACC, [ACC, ADMIN2], GROUP) is None
+    assert extract_admin_vote(poll_vote(ACC, 55, 2, sync=True), ACC, [ACC])[:4] == (ACC, ACC, 55, 2)
+    other_author = poll_vote(ADMIN2, 55, 1)
+    other_author["envelope"]["dataMessage"]["pollVote"]["authorNumber"] = STRANGER
+    assert extract_admin_vote(other_author, ACC, [ACC, ADMIN2]) is None          # someone else's poll
+    cleared = poll_vote(ADMIN2, 55, 1)
+    cleared["envelope"]["dataMessage"]["pollVote"]["optionIndexes"] = []
+    assert extract_admin_vote(cleared, ACC, [ACC, ADMIN2]) is None               # a vote taken back
+    assert extract_admin_text(poll_vote(ADMIN2, 55, 1), ACC, [ACC, ADMIN2]) is None
+
+
+def test_request_comes_with_a_poll_and_a_vote_decides(store):
+    async def run():
+        fake, bot, runner = await _fake_bot(store, admins=[ADMIN2, ACC])     # requests go to ADMIN2
+        try:
+            store.add_video(video_id="abcdefghijk", title="Fish song", channel_name="Ch", duration=60, profile_id="kid")
+            await bot.notify_new_request(store.get_video("abcdefghijk", "kid"), profile_id="kid")
+            msg = fake.sent[-1]
+            assert msg["recipient"] == [ADMIN2]
+            assert "Reply with a code" not in msg["message"] and msg["message"].endswith("watch?v=abcdefghijk")
+            poll = [c for c in fake.calls if c["method"] == "sendPollCreate"][-1]
+            p = poll["params"]
+            assert p["question"] == "Fish song" and p["noMulti"] is True and p["recipient"] == msg["recipient"]
+            assert p["option"] == ["Approve as Educational", "Approve as Fun", "Deny",
+                                   "Allow the whole channel as Educational", "Allow the whole channel as Fun",
+                                   "Block the channel"]
+            # a stranger's vote changes nothing
+            await fake.queue.put(poll_vote(STRANGER, poll["_ts"], 1))
+            await asyncio.sleep(0.3)
+            assert store.get_video("abcdefghijk", "kid")["status"] == "pending"
+            # the admin votes "Approve as Fun"
+            await fake.queue.put(poll_vote(ADMIN2, poll["_ts"], 1))
+            assert await _wait(lambda: store.get_video("abcdefghijk", "kid")["status"] == "approved")
+            assert store.get_video("abcdefghijk", "kid")["category"] == "fun"
+            # the poll is closed, the request edited, and the next choices come as a new poll
+            assert await _wait(lambda: any(c["method"] == "sendPollTerminate"
+                                           and c["params"]["pollTimestamp"] == poll["_ts"] for c in fake.calls))
+            assert await _wait(lambda: any(m.get("editTimestamp") == msg["_ts"] for m in fake.sent))
+            assert await _wait(lambda: [c["params"]["option"] for c in fake.calls
+                                        if c["method"] == "sendPollCreate"][-1] == ["Revoke", "Move to Educational"])
+            # a second vote on the closed poll does nothing
+            await fake.queue.put(poll_vote(ADMIN2, poll["_ts"], 2))
+            await asyncio.sleep(0.3)
+            assert store.get_video("abcdefghijk", "kid")["status"] == "approved"
+        finally:
+            await bot.stop()
+            await runner.cleanup()
+    asyncio.run(run())
+
+
+def test_group_poll_and_vote_from_the_linked_phone(store):
+    async def run():
+        fake, bot, runner = await _fake_bot(store, group=GROUP)
+        try:
+            store.add_video(video_id="aaaaaaaaaaa", title="Song a", channel_name="Ch", duration=60, profile_id="kid")
+            await bot.notify_new_request(store.get_video("aaaaaaaaaaa", "kid"), profile_id="kid")
+            poll = [c for c in fake.calls if c["method"] == "sendPollCreate"][-1]
+            assert poll["params"]["groupId"] == GROUP
+            await fake.queue.put(poll_vote(ADMIN2, poll["_ts"], 2, gid=OTHER_GROUP))     # another group
+            await asyncio.sleep(0.3)
+            assert store.get_video("aaaaaaaaaaa", "kid")["status"] == "pending"
+            await fake.queue.put(poll_vote(ACC, poll["_ts"], 2, gid=GROUP, sync=True))   # Deny, from the owner's phone
+            assert await _wait(lambda: store.get_video("aaaaaaaaaaa", "kid")["status"] == "denied")
+        finally:
+            await bot.stop()
+            await runner.cleanup()
+    asyncio.run(run())
+
+
+def test_codes_are_sent_when_the_poll_fails(store):
+    async def run():
+        fake, bot, runner = await _fake_bot(store, admins=[ADMIN2, ACC])
+        fake.fail_polls = True
+        try:
+            store.add_video(video_id="abcdefghijk", title="Fish song", channel_name="Ch", duration=60, profile_id="kid")
+            await bot.notify_new_request(store.get_video("abcdefghijk", "kid"), profile_id="kid")
+            assert "Reply with a code" in fake.sent[-1]["message"]
+            ref = int(re.search(r"^D (\d+)   ", fake.sent[-1]["message"], re.M).group(1))
+            await fake.queue.put(dm(ADMIN2, f"D {ref}"))
+            assert await _wait(lambda: store.get_video("abcdefghijk", "kid")["status"] == "denied")
+        finally:
+            await bot.stop()
+            await runner.cleanup()
+    asyncio.run(run())
+
+
+def test_polls_can_be_turned_off():
+    assert signal_config_from_env({"BRG_SIGNAL_ACCOUNT": ACC})["polls"] is True
+    assert signal_config_from_env({"BRG_SIGNAL_ACCOUNT": ACC, "BRG_SIGNAL_POLLS": "0"})["polls"] is False

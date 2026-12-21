@@ -53,6 +53,8 @@ EDIT_WINDOW_S = 23 * 3600   # Signal accepts edits for 24 hours
 MAX_EDITS = 10             # and at most 10 edits of one message
 MAX_PHOTO_BYTES = 2_000_000
 DEFAULT_PROFILE_NAME = "ApprovalBot"
+POLL_MIN_OPTIONS, POLL_MAX_OPTIONS = 2, 10   # Signal's limits; other menus keep reply codes
+POLL_TEXT_MAX = 100
 MAX_CODES = 300
 _ALIASES = {"approve_fun": "A", "approve": "A", "approve_edu": "E", "deny": "D",
             "revoke": "R", "blockchan": "B", "autoapprove": "Y"}
@@ -86,7 +88,8 @@ def signal_config_from_env(env=os.environ) -> Optional[dict]:
         logger.warning("BRG_SIGNAL_GROUP_ID is not a base64 group id: Signal backend disabled")
         return None
     name = env.get("BRG_SIGNAL_NAME", DEFAULT_PROFILE_NAME).strip()[:26]
-    return {"url": url, "account": account, "admins": admins, "group": group, "name": name}
+    polls = env.get("BRG_SIGNAL_POLLS", "1").strip().lower() not in ("0", "false", "off", "no")
+    return {"url": url, "account": account, "admins": admins, "group": group, "name": name, "polls": polls}
 
 
 def group_chat(group_id: str) -> str:
@@ -108,6 +111,7 @@ class ReplyCodes:
     def __init__(self, ttl: int = CODE_TTL_S, max_refs: int = MAX_CODES):
         self.ttl, self.max_refs = ttl, max_refs
         self._refs: "collections.OrderedDict[int, dict]" = collections.OrderedDict()
+        self._polls: "collections.OrderedDict[int, int]" = collections.OrderedDict()   # poll ts -> ref
         self._seq = itertools.count(1)
 
     def register(self, chat: str, markup, body: str = "") -> tuple[int, str, list[str]]:
@@ -141,6 +145,41 @@ class ReplyCodes:
             lines.append(f"{code}   {label}")
             styles.append(f"{start}:{_u16(code)}:BOLD")
         return ref, "\n".join(lines), styles
+
+    @staticmethod
+    def link_lines(markup, body: str = "") -> str:
+        """The link buttons of markup as text lines, leaving out URLs already in body."""
+        return "\n".join(f"{b.text.strip()}: {b.url}"
+                         for row in getattr(markup, "inline_keyboard", ()) or () for b in row
+                         if getattr(b, "url", None) and b.url not in body)
+
+    def actions(self, ref: int) -> list[tuple[str, str]]:
+        rec = self._refs.get(ref)
+        return list(rec["actions"]) if rec else []
+
+    def set_poll(self, ref: int, poll_ts: int) -> None:
+        """Remember the poll that offers ref's choices."""
+        if ref in self._refs:
+            self._refs[ref]["poll"] = poll_ts
+            self._polls[poll_ts] = ref
+            while len(self._polls) > self.max_refs:
+                self._polls.popitem(last=False)
+
+    def resolve_vote(self, chat: str, poll_ts: int, index: int) -> tuple[Optional[str], int]:
+        """(callback_data or None, timestamp of the message the poll belongs to) for a vote.
+        Single use, like a code: the first vote decides."""
+        ref = self._polls.pop(poll_ts, None)
+        rec = self._refs.get(ref) if ref else None
+        if not rec or rec["chat"] != chat or time.time() - rec["t"] > self.ttl:
+            return None, 0
+        if not 0 <= index < len(rec["actions"]):
+            self._polls[poll_ts] = ref
+            return None, 0
+        del self._refs[ref]
+        return rec["actions"][index][1], rec.get("ts", 0)
+
+    def has_poll(self, poll_ts: int) -> bool:
+        return poll_ts in self._polls
 
     def set_message(self, ref: int, ts: int) -> None:
         """Remember which sent message (its Signal timestamp) carries the codes of ref."""
@@ -193,9 +232,9 @@ def _group_id(msg: dict) -> Optional[str]:
     return (g.get("groupId") or g.get("id")) if isinstance(g, dict) else None
 
 
-def extract_admin_text(event: dict, account: str, admins: list[str],
-                       group: str = "") -> Optional[tuple[str, str, str, int]]:
-    """(chat, sender, text, timestamp_ms) for an allowed message, else None. Never logs content.
+def extract_admin_message(event: dict, account: str, admins: list[str],
+                          group: str = "") -> Optional[tuple[str, str, dict, int]]:
+    """(chat, sender, message dict, timestamp_ms) for an allowed message, else None. Never logs content.
 
     Allowed: an admin writing in the configured group; an admin's direct message; an admin's own
     Note to Self when the account is linked to them. Everything else is None."""
@@ -221,7 +260,7 @@ def extract_admin_text(event: dict, account: str, admins: list[str],
             chat = group_chat(group)
         else:
             chat = src
-        text, ts = dm.get("message"), dm.get("timestamp") or env.get("timestamp")
+        msg, ts = dm, dm.get("timestamp") or env.get("timestamp")
     else:
         sent = (env.get("syncMessage") or {}).get("sentMessage")
         if not isinstance(sent, dict) or src != account:
@@ -236,10 +275,45 @@ def extract_admin_text(event: dict, account: str, admins: list[str],
             chat = account               # Note to Self
         else:
             return None                  # the owner's chats with other people are never read
-        text, ts = sent.get("message"), sent.get("timestamp") or env.get("timestamp")
+        msg, ts = sent, sent.get("timestamp") or env.get("timestamp")
+    return chat, src, msg, int(ts or 0)
+
+
+def extract_admin_text(event: dict, account: str, admins: list[str],
+                       group: str = "") -> Optional[tuple[str, str, str, int]]:
+    """(chat, sender, text, timestamp_ms) for an allowed text message, else None."""
+    got = extract_admin_message(event, account, admins, group)
+    if not got:
+        return None
+    chat, src, msg, ts = got
+    text = msg.get("message")
     if not isinstance(text, str) or not text.strip():
         return None
-    return chat, src, text.strip()[:MAX_TEXT_IN], int(ts or 0)
+    return chat, src, text.strip()[:MAX_TEXT_IN], ts
+
+
+def extract_admin_vote(event: dict, account: str, admins: list[str],
+                       group: str = "") -> Optional[tuple[str, str, int, int, int]]:
+    """(chat, voter, poll timestamp, option index, timestamp_ms) for an allowed vote on one of
+    the bot's polls, else None. A vote that clears a choice (no option) is None."""
+    got = extract_admin_message(event, account, admins, group)
+    if not got:
+        return None
+    chat, src, msg, ts = got
+    vote = msg.get("pollVote")
+    if not isinstance(vote, dict):
+        return None
+    author = vote.get("authorNumber") or vote.get("author")
+    if author and author != account:
+        return None                      # a poll someone else made
+    options = vote.get("optionIndexes") or []
+    try:
+        poll_ts, index = int(vote.get("targetSentTimestamp") or 0), int(options[0])
+    except (TypeError, ValueError, IndexError):
+        return None
+    if not poll_ts or index < 0:
+        return None
+    return chat, src, poll_ts, index, ts
 
 
 class InboundGuard:
@@ -275,8 +349,9 @@ class InboundGuard:
 # ---------------------------------------------------------------------------
 
 class SignalTransport:
-    def __init__(self, url: str, account: str, client: Optional[httpx.AsyncClient] = None):
+    def __init__(self, url: str, account: str, client: Optional[httpx.AsyncClient] = None, polls: bool = True):
         self.url, self.account = url, account
+        self.polls = polls          # offer choices as a Signal poll (else as reply codes)
         self.client = client or httpx.AsyncClient(timeout=httpx.Timeout(20.0, read=None))
         self.codes = ReplyCodes()
         self._sent: "collections.OrderedDict[int, dict]" = collections.OrderedDict()  # ts -> sent message
@@ -304,6 +379,11 @@ class SignalTransport:
             ref, block, block_styles = self.codes.register(chat, reply_markup, body)
         else:
             ref, block, block_styles = 0, "", []
+        choices = self.codes.actions(ref) if ref else []
+        use_poll = self.polls and POLL_MIN_OPTIONS <= len(choices) <= POLL_MAX_OPTIONS
+        codes_block, codes_styles = block, block_styles      # sent instead if the poll fails
+        if use_poll:
+            block, block_styles = ReplyCodes.link_lines(reply_markup, body), []
         if block:
             offset = _u16(body + "\n\n") if body else 0
             body = f"{body}\n\n{block}" if body else block
@@ -336,7 +416,33 @@ class SignalTransport:
                     self._sent.popitem(last=False)
             if ref and ts:
                 self.codes.set_message(ref, ts)
+        if use_poll:
+            question = (getattr(reply_markup, "question", "") or next(
+                (line for line in body.splitlines() if line.strip()), "") or "Choose one")
+            try:
+                result = await self.rpc("sendPollCreate", {
+                    **self._target(chat), "question": question[:POLL_TEXT_MAX], "noMulti": True,
+                    "option": [label[:POLL_TEXT_MAX] for label, _data in choices]})
+                poll_ts = int(result.get("timestamp") or 0)
+                if not poll_ts:
+                    raise RuntimeError("no poll timestamp")
+                self.codes.set_poll(ref, poll_ts)
+            except Exception as e:
+                logger.warning("Signal poll not sent (%s): sending reply codes", type(e).__name__)
+                await self.rpc("send", {**self._target(chat), "message": codes_block,
+                                        **({"textStyle": codes_styles} if codes_styles else {})})
         return SigMessage(self, chat, body, next(self._msg_ids), timestamp=ts)
+
+    @staticmethod
+    def _target(chat: str) -> dict:
+        return {"groupId": chat[6:]} if chat.startswith("group:") else {"recipient": [chat]}
+
+    async def close_poll(self, chat: str, poll_ts: int) -> None:
+        """End a poll, so it shows as closed and takes no more votes."""
+        try:
+            await self.rpc("sendPollTerminate", {**self._target(chat), "pollTimestamp": poll_ts})
+        except Exception as e:
+            logger.warning("Signal poll not closed: %s", type(e).__name__)
 
     def original_text(self, ts: int) -> Optional[tuple[str, Optional[str]]]:
         """(text, parse_mode) of a message the bot sent, without its reply codes; None if unknown."""
@@ -449,7 +555,8 @@ class SignalBot(BrainRotGuardBot):
                          config=config, starter_channels_path=starter_channels_path)
         self.signal_admins = list(signal_cfg["admins"])
         self.profile_name = signal_cfg.get("name", DEFAULT_PROFILE_NAME)
-        self.transport = SignalTransport(signal_cfg["url"], signal_cfg["account"], client=client)
+        self.transport = SignalTransport(signal_cfg["url"], signal_cfg["account"], client=client,
+                                         polls=signal_cfg.get("polls", True))
         self.guard = InboundGuard()
         self._task = None
 
@@ -506,6 +613,15 @@ class SignalBot(BrainRotGuardBot):
             delay = min(delay * 2, 60)
 
     async def handle_event(self, event: dict) -> None:
+        vote = extract_admin_vote(event, self.transport.account, self.signal_admins, self.signal_group)
+        if vote:
+            chat, sender, poll_ts, index, ts = vote
+            if self.guard.allow(sender, ts):
+                try:
+                    await self.dispatch_vote(chat, sender, poll_ts, index)
+                except Exception:
+                    logger.exception("Signal poll vote failed")
+            return
         got = extract_admin_text(event, self.transport.account, self.signal_admins, self.signal_group)
         if not got:
             return
@@ -516,6 +632,18 @@ class SignalBot(BrainRotGuardBot):
             await self.dispatch(chat, text, sender=sender)
         except Exception:
             logger.exception("Signal command failed")
+
+    async def dispatch_vote(self, chat: str, sender: str, poll_ts: int, index: int) -> None:
+        """A vote on one of the bot's polls: the same as pressing that button. The poll is then closed."""
+        data, target_ts = self.transport.codes.resolve_vote(chat, poll_ts, index)
+        if data is None:
+            if not self.transport.codes.has_poll(poll_ts):
+                await self.transport.close_poll(chat, poll_ts)
+            return
+        await self.transport.close_poll(chat, poll_ts)
+        msg = SigMessage(self.transport, chat, "", sender=sender)
+        ctx = SimpleNamespace(args=[], bot=self._app.bot if self._app else None)
+        await self._handle_callback(_update(msg, SigQuery(self.transport, data, msg, target_ts)), ctx)
 
     async def dispatch(self, chat: str, text: str, sender: str = "") -> None:
         msg = SigMessage(self.transport, chat, text, sender=sender or chat)

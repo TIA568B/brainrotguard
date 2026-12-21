@@ -95,6 +95,7 @@ If you skip `config.yaml` entirely, everything falls back to environment variabl
 | `BRG_SIGNAL_ADMIN` | Comma list of numbers allowed to approve and run commands | the account |
 | `BRG_SIGNAL_GROUP_ID` | Approvals group (base64 id) | — (direct messages) |
 | `BRG_SIGNAL_NAME` | Profile name the bot shows in Signal | `ApprovalBot` |
+| `BRG_SIGNAL_POLLS` | `0` to offer choices as reply codes instead of Signal polls | `1` |
 | `BRG_WEB_HOST` | Web server bind address | `0.0.0.0` |
 | `BRG_WEB_PORT` | Web server port | `8080` |
 | `BRG_PIN` | Web UI access PIN (empty = no auth) | — |
