@@ -129,13 +129,15 @@ async def toddler_home(request: Request, v: str = ""):
     profile = _profile(request)
     if not profile or not profile.get("toddler_mode"):
         return RedirectResponse(url="/", status_code=303)
+    # Back on the child's screen means the parent is done: lock the gate again, so the gear asks
+    # for the puzzle even if the parent left settings by Home instead of the padlock.
+    gate.close_gate(request.session)
     cs = get_child_store(request)
     videos, asleep = playable_videos(request.app.state, cs)
     return templates.TemplateResponse(request, "toddler_home.html", {
         **base_ctx(request),
         "videos": videos[:MAX_TILES],
         "asleep": asleep,
-        "gate_open": gate.gate_is_open(request.session),
         "player_config": {
             "profileId": cs.profile_id,
             # A /watch link lands here with ?v=: open that video straight away.

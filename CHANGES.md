@@ -293,3 +293,9 @@ The user's commit 62761ae (one player for the whole visit) replaces the `/toddle
 
 - A round white play/pause button now sits to the left of the scrub bar. It shows play when paused and replay when the video has finished, and is labelled for screen readers. Tapping the video and the big centre button work as before. Like the scrub bar, it is shown only while the video is paused or finished.
 - Checked in a browser at tablet size, landscape and portrait, with a stand-in YouTube player: pause by tapping the video, play from the new button, the big button still works, and replay after the end.
+
+## Fix: the gear skipped the parent gate after a parent visit
+
+- After the puzzle was solved, the gate stayed open for 10 minutes unless the padlock tile was tapped. Leaving settings by the Home tile (or reopening the home-screen app) went back to the toddler grid with the gate still open, so for the rest of those 10 minutes the child's gear went straight into settings.
+- Now loading the toddler home (`/toddler`) always closes the gate. The parent's own pages (library, search, watch) still keep it open for 10 minutes.
+- Test: `test_going_home_locks_the_gate_again`.

@@ -529,3 +529,13 @@ def test_shuffle_respects_bedtime_and_needs_a_toddler_profile(store):
     assert 'id="tb-shuffle"' not in c.get("/toddler").text
     store.set_toddler_mode("kid", False)
     assert c.get("/toddler/shuffle").status_code == 404
+
+
+def test_going_home_locks_the_gate_again(store):
+    c = _client(store)
+    _open_gate(c)
+    assert c.get("/toddler/settings", follow_redirects=False).status_code == 200
+    c.get("/toddler")                                   # the settings page's Home tile, or the app reopening
+    r = c.get("/toddler/gate", follow_redirects=False)
+    assert r.status_code == 200 and 'name="cid"' in r.text      # the puzzle, not straight into settings
+    assert c.get("/toddler/settings", follow_redirects=False).headers["location"] == "/toddler/gate"
