@@ -436,6 +436,32 @@ def _with_channels(c, channels: dict[str, tuple[str, list[str]]]):
     invalidate_catalog_cache(c.app.state)
 
 
+def test_channels_carry_the_channel_logo(store):
+    c = _client(store)
+    _with_channels(c, {"UCb": ("Bluey Songs", ["b0000000001"]), "UCx": ("Evil", ["x0000000001"])})
+    from web.cache import get_profile_cache
+    chans = get_profile_cache(c.app.state, "kid")["channels"]
+    chans["UCb"][0]["channel_avatar"] = "https://yt3.googleusercontent.com/abc=s240-c-k-c0x00ffffff-no-rj"
+    chans["UCx"][0]["channel_avatar"] = "https://evil.example.com/logo.png"
+    logos = {ch["name"]: ch["logo"] for ch in c.get("/toddler/channels").json()["channels"]}
+    assert logos == {"Bluey Songs": "https://yt3.googleusercontent.com/abc=s240-c-k-c0x00ffffff-no-rj", "Evil": ""}
+    csp = c.get("/toddler").headers["content-security-policy"]
+    assert "https://yt3.googleusercontent.com" in csp and "https://yt3.ggpht.com" in csp
+
+
+def test_channel_avatar_from_channel_page():
+    from youtube.extractor import channel_avatar
+    banner = {"id": "banner_uncropped", "url": "https://yt3.googleusercontent.com/ban=s0", "width": 2560, "height": 424}
+    sq = {"id": "7", "url": "https://yt3.googleusercontent.com/av=s900-c-k-c0x00ffffff-no-rj", "width": 900, "height": 900}
+    unc = {"id": "avatar_uncropped", "url": "https://yt3.googleusercontent.com/av=s0"}
+    assert channel_avatar({"thumbnails": [banner, sq, unc]}) == "https://yt3.googleusercontent.com/av=s240-c-k-c0x00ffffff-no-rj"
+    assert channel_avatar({"thumbnails": [banner, sq]}) == "https://yt3.googleusercontent.com/av=s240-c-k-c0x00ffffff-no-rj"
+    assert channel_avatar({"thumbnails": [banner]}) == ""
+    assert channel_avatar({"thumbnails": [{"id": "avatar_uncropped", "url": "http://yt3.ggpht.com/a=s0"}]}) == ""
+    assert channel_avatar({"thumbnails": [{"id": "avatar_uncropped", "url": "https://evil.example.com/a=s0"}]}) == ""
+    assert channel_avatar(None) == ""
+
+
 def test_home_has_channels_button(store):
     html = _client(store).get("/toddler").text
     assert 'id="tb-channels"' in html and 'id="tview"' in html

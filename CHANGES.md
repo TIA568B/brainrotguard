@@ -238,3 +238,10 @@ The user's commit 62761ae (one player for the whole visit) replaces the `/toddle
 - **Reply codes** are listed as "Reply with a code:", one per line, with the code in bold.
 - **Wording.** "Edu" is "Educational" everywhere, and "Entertainment" is "Fun", so each category has one name. Buttons read "Approve as Educational", "Allow the whole channel as Fun", "Block the channel". Status lines are sentence case instead of capitals ("Denied, and the channel is blocked").
 - Docs: `docs/telegram-commands.md` is now `docs/bot-commands.md` (the `/help` link follows). Tests: `tests/test_signal_bot.py`, `tests/test_approval_buttons.py`, `tests/test_config.py`.
+
+## Channel logos in the toddler channels view
+
+- Each channel tile shows the channel's logo, round, in the centre of its thumbnail collage, ringed in the tile's colour. If a channel has no logo, or it fails to load, the tile is the collage alone, as before.
+- The logo is read from the channel page yt-dlp already fetches for the channel cache (`channel_avatar()` in `youtube/extractor.py`: the "avatar_uncropped" thumbnail, else the largest square one, resized to 240 px). Only https URLs on `yt3.googleusercontent.com` / `yt3.ggpht.com` are used; both hosts were added to the CSP `img-src`.
+- Channels found only through the search fallback (no channel id) have no logo.
+- Tests: `test_channels_carry_the_channel_logo`, `test_channel_avatar_from_channel_page` in `tests/test_toddler.py`.
