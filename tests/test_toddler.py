@@ -210,3 +210,88 @@ def test_settings_page_shows_level(store, monkeypatch):
     c = _client(store)
     _open_gate(c)
     assert "2 / 5" in c.get("/toddler/settings").text
+
+
+# --- home: six pages, random order, no infinite scroll ---
+
+def _fill(store, n, pending=0):
+    for i in range(n):
+        vid = f"vid{i:08d}"
+        store.add_video(vid, f"T{i}", "Ch", channel_id="UCx", duration=60, profile_id="kid")
+        store.update_status(vid, "approved", profile_id="kid")
+    for i in range(pending):
+        store.add_video(f"pen{i:08d}", "Secret", "Ch", channel_id="UCx", duration=60, profile_id="kid")
+
+
+def _ids(html):
+    return re.findall(r'href="/watch/([^"]+)"', html)
+
+
+def _sections(html):
+    return re.findall(r'<section class="tpage', html)
+
+
+def test_home_caps_at_six_pages_of_eight(store):
+    from web.routers import toddler
+    _fill(store, 80)
+    html = _client(store).get("/toddler").text
+    assert toddler.MAX_PAGES == 6 and toddler.PAGE_SIZE == 8
+    assert len(_sections(html)) == 6
+    assert len(_ids(html)) == 48 and len(set(_ids(html))) == 48
+    assert html.count('class="tdotlink') == 6
+
+
+def test_home_order_is_random_per_load_and_stable_with_seed(store):
+    _fill(store, 60)
+    c = _client(store)
+    a, b = _ids(c.get("/toddler").text), _ids(c.get("/toddler").text)
+    assert a != b
+    s1, s2 = _ids(c.get("/toddler?seed=7").text), _ids(c.get("/toddler?seed=7&page=3").text)
+    assert s1 == s2
+
+
+def test_home_seed_is_injectable(store, monkeypatch):
+    from web.routers import toddler
+    _fill(store, 60)
+    monkeypatch.setattr(toddler, "_new_seed", lambda: 42)
+    c = _client(store)
+    assert _ids(c.get("/toddler").text) == _ids(c.get("/toddler").text)
+
+
+def test_home_hides_empty_pages_and_dots(store):
+    _fill(store, 10)
+    html = _client(store).get("/toddler").text
+    assert len(_sections(html)) == 2 and html.count('class="tdotlink') == 2
+    _fill_one = _client(store).get("/toddler?page=99").text
+    assert 'id="p2"' in _fill_one and 'tpage tgrid on' in _fill_one
+
+
+def test_home_single_page_has_no_arrows_and_empty_state_is_friendly(store):
+    _fill(store, 3)
+    html = _client(store).get("/toddler").text
+    assert "tprev" not in html and "tdotlink" not in html
+
+
+def test_home_empty_state(store):
+    html = _client(store).get("/toddler").text
+    assert "Nothing here yet" in html and "tpage" not in html.replace("tpages", "")
+
+
+def test_home_has_no_load_more_and_no_unapproved(store):
+    _fill(store, 20, pending=5)
+    html = _client(store).get("/toddler").text
+    low = html.lower()
+    assert "load more" not in low and "infinite" not in low and "loadmore" not in low
+    assert not any(i.startswith("pen") for i in _ids(html)) and "Secret" not in html
+
+
+def test_home_arrows_and_dots_have_labels_and_csp_stays_strict(store):
+    _fill(store, 20)
+    r = _client(store).get("/toddler")
+    html = r.text
+    assert 'aria-label="Back"' in html and 'aria-label="Next"' in html
+    assert re.findall(r'class="tdotlink[^"]*"[^>]*aria-label="Page \d"', html)
+    csp = r.headers["content-security-policy"]
+    assert "unsafe-inline" not in csp and "script-src 'self' 'nonce-" in csp
+    assert "<script>" not in html and 'src="/static/toddler.js"' in html
+    assert " style=" not in html and " onclick=" not in html

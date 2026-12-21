@@ -1,6 +1,6 @@
 """Toddler tablet view (ages 2-4) and its parent gate (maths + language problem)."""
 
-import math
+import random
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -12,7 +12,22 @@ from web.helpers import base_ctx, get_csrf_token, get_time_limit_info, get_sched
 from web.shared import limiter, templates
 
 router = APIRouter()
-PAGE_SIZE = 8
+PAGE_SIZE = 8       # tiles per page: 4 columns x 2 rows landscape, 2 x 4 portrait
+MAX_PAGES = 6       # the home screen never shows more than this many pages
+_SEED_MAX = 2**31
+
+
+def _new_seed() -> int:
+    """A fresh shuffle seed per load. Tests replace this to get a fixed order."""
+    return random.SystemRandom().randrange(_SEED_MAX)  # nosec B311
+
+
+def shuffled_pages(videos: list, seed: int) -> list[list]:
+    """Shuffle with `seed`, cap at MAX_PAGES x PAGE_SIZE, split into pages. Empty list if no videos."""
+    order = list(videos)
+    random.Random(seed).shuffle(order)  # nosec B311 - display order only
+    order = order[:MAX_PAGES * PAGE_SIZE]
+    return [order[i:i + PAGE_SIZE] for i in range(0, len(order), PAGE_SIZE)]
 
 
 def _profile(request: Request):
@@ -26,25 +41,28 @@ def _locked(request: Request) -> bool:
 
 
 @router.get("/toddler", response_class=HTMLResponse)
-async def toddler_home(request: Request, page: int = 0):
+async def toddler_home(request: Request, page: int = 0, seed: int | None = None):
     profile = _profile(request)
     if not profile or not profile.get("toddler_mode"):
         return RedirectResponse(url="/", status_code=303)
     state = request.app.state
     cs = get_child_store(request)
     videos = [v for v in build_catalog(state, profile_id=cs.profile_id) if v.get("video_id")]
-    pages = max(1, math.ceil(len(videos) / PAGE_SIZE))
-    page = max(0, min(page, pages - 1))
+    # A load without a seed gets a new random order. The seed in the arrow links keeps that order
+    # when JavaScript is off and the child moves to another page.
+    if seed is None or not 0 <= seed < _SEED_MAX:
+        seed = _new_seed()
+    pages = shuffled_pages(videos, seed)
+    page = max(0, min(page, max(len(pages) - 1, 0)))
     time_info = get_time_limit_info(store=cs, wl_cfg=state.wl_config)
     schedule = get_schedule_info(store=cs, wl_cfg=state.wl_config)
     asleep = bool((time_info and time_info["exceeded"]) or (schedule and not schedule["allowed"]))
     return templates.TemplateResponse(request, "toddler_home.html", {
         **base_ctx(request),
-        "videos": [] if asleep else videos[page * PAGE_SIZE:(page + 1) * PAGE_SIZE],
+        "pages": [] if asleep else pages,
         "asleep": asleep,
         "page": page,
-        "has_prev": page > 0,
-        "has_next": page < pages - 1,
+        "seed": seed,
         "gate_open": gate.gate_is_open(request.session),
     })
 

@@ -100,3 +100,28 @@ Signal replaces Telegram for approvals and admin commands.
   - Smoke over the tailnet URL: toddler 200; a wrong gate answer was rejected and settings stayed locked; both right answers opened settings.
   - Rollback tested both ways.
 - Not done: registration, group creation and a real message round trip. These wait for the captcha, the SMS code and the two admin numbers.
+
+## Toddler home: six pages, random order (branch `kidsafe-signal`)
+
+Request: "six pages of content on the main screen, think YouTube Kids, no infinite scroll, randomise the content upon each load."
+
+Assumed reading (change it if wrong):
+- `/toddler` shows the profile's approved videos as big tiles in at most 6 pages of 8 (`MAX_PAGES`, `PAGE_SIZE` in `web/routers/toddler.py`). That is 48 tiles at most.
+- One page fills one tablet screen with no scrolling: 4 columns x 2 rows landscape, 2 x 4 portrait.
+- The child moves with two big arrows, six big dots, a horizontal swipe, or the left/right keys. No infinite scroll, no "load more", no scroll-snap feed.
+- The order is shuffled by the server on each load of `/toddler`. All 6 pages come in that one response, so they keep one order. A reload shuffles again.
+- Fewer videos means fewer pages. With one page, arrows and dots are hidden. With none, the friendly empty state shows.
+- Tiles keep no visible titles. The title stays as the `aria-label` for screen readers (as before).
+
+How it works:
+- `shuffled_pages(videos, seed)`: `random.Random(seed).shuffle`, cap, split. `_new_seed()` makes the seed; tests replace it.
+- Without JavaScript: page 1 shows, and the arrows and dots are plain links `/toddler?page=N&seed=S`. The seed in the link keeps the same order. A bad seed or page is clamped or replaced. The seed only sets display order and gives no access.
+- With JavaScript (`web/static/toddler.js`, a static file, no inline script): the arrows, dots, swipe and keys switch pages in place. The CSP is unchanged (`script-src 'self' 'nonce-...'`).
+- Touch targets are at least 64px (arrows, gear, dots). Arrows and dots have `aria-label`s, the current dot has `aria-current`.
+- Only `build_catalog` output is used (the profile's approved content, as before). The gate, its levels and the settings page are unchanged.
+- Files: `web/routers/toddler.py`, `web/templates/toddler_home.html`, `web/static/toddler.css`, `web/static/toddler.js`, `tests/test_toddler.py`.
+
+Verification:
+- Tests in Docker, no network: 382 pass (was 374; 8 new in `tests/test_toddler.py`: 6-page cap, 8 per page, random order per load, fixed seed, injectable seed, short content hides pages and dots, no "load more", only approved content, labels, CSP strict).
+- Staging copy (`security/refresh_staging.sh`, `127.0.0.1:18080`) with 60 synthetic approved and 5 pending videos: `/toddler` gives 6 pages x 8 tiles, no pending ids, two loads give different orders, CSP header present. Screenshots with headless Chromium at 1280x800 and 800x1280: one page fills the screen, no scroll.
+- Not checked: a real tablet, real thumbnails (synthetic tiles have none), swipe on a touch screen, a JS-off browser (checked by the markup only).

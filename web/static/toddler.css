@@ -3,7 +3,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; min-height: 100%; background: #000; color: #fff; }
 body.toddler { font-family: system-ui, sans-serif; font-size: 28px; font-weight: 800;
-    min-height: 100vh; display: flex; flex-direction: column; touch-action: manipulation;
+    min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; touch-action: manipulation;
     -webkit-user-select: none; user-select: none; }
 main { flex: 1; padding: var(--gap); }
 .tgrid { display: grid; gap: var(--gap); align-content: start;
@@ -38,3 +38,21 @@ main { flex: 1; padding: var(--gap); }
 @media (orientation: landscape) { .tgrid { grid-template-columns: repeat(4, 1fr); } .tile { min-height: 34vh; } }
 @media (orientation: portrait)  { .tgrid { grid-template-columns: repeat(2, 1fr); } .tile { min-height: 22vh; } }
 @media (prefers-reduced-motion: reduce) { .tile:active, .tbtn:active { transform: none; } }
+/* Home paging: one page per screen, nothing scrolls. */
+body.toddler:has(.tpages) { height: 100vh; height: 100dvh; overflow: hidden; }
+.tpages { min-height: 0; display: flex; flex-direction: column; }
+.tpage { display: none; flex: 1; min-height: 0; }
+.tpage.on { display: grid; }
+.tpages .tgrid { align-content: stretch; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.tpages .tile { min-height: 0; }
+.tpages .tsleep { margin: auto; }
+.tbar .tdots { flex: 1; justify-content: center; align-items: center; gap: 1vmin; }
+.tdotlink { display: flex; align-items: center; justify-content: center; min-width: 64px; min-height: 64px; text-decoration: none; }
+.tdotlink .tdot { display: block; width: 5vmin; height: 5vmin; min-width: 28px; min-height: 28px; border-radius: 50%;
+    background: #fff; border: 0.8vmin solid #fff; opacity: .4; }
+.tdotlink.on .tdot { opacity: 1; background: #ffe600; border-color: #ffe600; }
+.tdotlink:focus-visible, .tbtn:focus-visible, .tile:focus-visible { outline: 1vmin solid #00e5ff; outline-offset: 0.5vmin; }
+@media (orientation: portrait) { .tpages .tgrid { grid-template-rows: repeat(4, minmax(0, 1fr)); } }
+.tpages ~ .tbar .tbtn { flex: none; min-width: 64px; min-height: 64px; width: 12vmin; height: 12vmin; font-size: 6vmin; }
+.tpages ~ .tbar { gap: 1vmin; }
+.tbar .tdots { min-width: 0; }
