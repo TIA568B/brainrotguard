@@ -1,11 +1,11 @@
 # Running Without Docker
 
-If you'd rather run BrainRotGuard directly with Python instead of Docker Compose:
+If you'd rather run Watch directly with Python instead of Docker Compose:
 
 **Requires:** Python 3.11 or newer
 
 ```bash
-git clone https://github.com/GHJJ123/brainrotguard.git
+git clone https://github.com/TIA568B/brainrotguard.git
 cd brainrotguard
 
 # Install dependencies

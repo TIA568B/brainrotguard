@@ -213,7 +213,7 @@ class TestPageLoads:
         assert "application/javascript" in resp.headers.get("content-type", "")
         assert resp.headers.get("service-worker-allowed", "") == "/"
         # Version-agnostic: cache names get bumped, the test shouldn't break each time
-        assert re.search(r'brainrotguard-static-v\d+', resp.text)
+        assert re.search(r'watch-static-v\d+', resp.text)
 
     def test_home_includes_pwa_metadata(self, auth_client):
         resp = auth_client.get("/")

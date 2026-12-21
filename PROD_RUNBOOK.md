@@ -1,4 +1,6 @@
-# KidSafe PROD runbook
+# Watch PROD runbook
+
+> Watch was called KidSafe while it was a work in progress. The Docker project, container, image, volume and network names, the branch names and the host checkout `/home/dc/KidSafe` still use `kidsafe`: renaming them would orphan the database and Signal volumes and break the cron jobs, so they stay as they are.
 
 ## Where it is
 
@@ -178,26 +180,26 @@ Signal is the only chat backend (`BRG_NOTIFY_BACKEND=signal`, or `none` for no b
 | Backup | `prod/backup.sh` stops signal-cli for a few seconds and writes `prod/backups/signal-<stamp>.tgz` (mode 600, newest 14 kept). Encrypt any copy that leaves this machine. |
 | Env (`prod/.env`) | `BRG_SIGNAL_ACCOUNT` = linked account number (E.164). `BRG_SIGNAL_ADMIN` = comma list of numbers allowed to approve and run commands (default: the account). `BRG_SIGNAL_NAME` = the profile name chats show (default `ApprovalBot`; set once at startup, and again only when it changes). `BRG_SIGNAL_POLLS=0` = offer choices as typed reply codes instead of polls (an older Signal app may not show polls). |
 
-### Setup with a separate KidSafe number (chosen): register, then make the approvals group
-KidSafe has its own number, `+44KIDSAFE_NUMBER`. It must be able to receive an SMS or a voice call. Registration runs through the running daemon's JSON-RPC (`register` and `verify` in multi-account mode). This is the safe way: the daemon is the only process that uses its data folder, and the new account is picked up without a restart. The captcha link and the SMS code are secrets: the scripts read them hidden from stdin, and they are never in argv, env, files, logs or shell history.
+### Setup with a separate Watch number (chosen): register, then make the approvals group
+Watch has its own number, `+44WATCH_NUMBER`. It must be able to receive an SMS or a voice call. Registration runs through the running daemon's JSON-RPC (`register` and `verify` in multi-account mode). This is the safe way: the daemon is the only process that uses its data folder, and the new account is picked up without a restart. The captcha link and the SMS code are secrets: the scripts read them hidden from stdin, and they are never in argv, env, files, logs or shell history.
 
 1. **Captcha** (you, in a browser): open [signalcaptchas.org](https://signalcaptchas.org/registration/generate.html) and solve it. Right-click "Open Signal" and copy the link. It starts with `signalcaptcha://` and expires after a few minutes.
 2. **Register:**
 
    ```
-   prod/signal_register.sh register +44KIDSAFE_NUMBER
+   prod/signal_register.sh register +44WATCH_NUMBER
    ```
 
-   Paste the link when asked (it is not shown). Signal then texts a 6-digit code to the KidSafe SIM. If no SMS arrives, wait 60 s and run it again with `--voice` (this needs a fresh captcha).
+   Paste the link when asked (it is not shown). Signal then texts a 6-digit code to the Watch SIM. If no SMS arrives, wait 60 s and run it again with `--voice` (this needs a fresh captcha).
 3. **Verify**, with the admin numbers (you and your partner, in E.164):
 
    ```
-   prod/signal_register.sh verify +44KIDSAFE_NUMBER +44YOU,+44PARTNER
+   prod/signal_register.sh verify +44WATCH_NUMBER +44YOU,+44PARTNER
    ```
 
    Type the code when asked. The script then:
    - saves `BRG_SIGNAL_ACCOUNT` and `BRG_SIGNAL_ADMIN` in `prod/.env`;
-   - names the profile "KidSafe";
+   - names the profile "Watch";
    - restarts signal-cli and the app;
    - prints the status.
 
@@ -208,8 +210,8 @@ KidSafe has its own number, `+44KIDSAFE_NUMBER`. It must be able to receive an S
    prod/signal_make_group.sh +44YOU +44PARTNER
    ```
 
-   This creates "KidSafe approvals", saves `BRG_SIGNAL_GROUP_ID`, restarts the app and posts a welcome message. In the group, KidSafe is the only admin, only admins can add members, and the invite link is off.
-5. **On both phones:** accept the message request / group invite from KidSafe, then send `/help` in the group.
+   This creates "Watch approvals", saves `BRG_SIGNAL_GROUP_ID`, restarts the app and posts a welcome message. In the group, Watch is the only admin, only admins can add members, and the invite link is off.
+5. **On both phones:** accept the message request / group invite from Watch, then send `/help` in the group.
 
 `prod/signal_register.sh status` lists the accounts signal-cli knows and shows the prod status.
 
@@ -219,7 +221,7 @@ KidSafe has its own number, `+44KIDSAFE_NUMBER`. It must be able to receive an S
   - `12 4` picks option 4 of message #12.
   - Either parent can answer. A code works once (the other parent gets "used/expired"), and it expires after 24 h.
 - All bot commands work in the group, for example `/pending`, `/child toddler Kid on`, `/child gate Kid 2`, `/child pin Kid 1234` and `/time`.
-- Accepted only when BOTH are true: the message is in the approvals group (or is a direct message to KidSafe), AND the sender is in `BRG_SIGNAL_ADMIN`. A stranger added to the group, every other group, and all other senders are ignored and never logged.
+- Accepted only when BOTH are true: the message is in the approvals group (or is a direct message to Watch), AND the sender is in `BRG_SIGNAL_ADMIN`. A stranger added to the group, every other group, and all other senders are ignored and never logged.
 - Direct messages from an allow-listed admin also work, and answers go back to that DM. This is a fallback if the group breaks.
 - Duplicate or old (over 10 min) messages are dropped, and each sender is limited to 20 messages a minute.
 - A `/child pin` sent in the group is visible to both parents in the chat history.

@@ -301,7 +301,7 @@ def test_service_worker_never_caches_the_toddler_player_files():
     sw = (Path(__file__).resolve().parent.parent / "web/static/service-worker.js").read_text()
     assert '"/static/toddler.css",' not in sw
     assert '"/static/toddler-player.js",' not in sw
-    assert 'url.pathname === "/static/toddler.css" || url.pathname === "/static/toddler-player.js"' in sw and "static-v7" in sw
+    assert 'url.pathname === "/static/toddler.css" || url.pathname === "/static/toddler-player.js"' in sw and "static-v8" in sw
 
 
 # --- player and home grid ---

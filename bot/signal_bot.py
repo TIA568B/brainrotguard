@@ -10,7 +10,7 @@ send_photo, button presses, edits); this module maps it onto Signal messages:
 - Inline buttons become numbered reply codes: "A 12" approves request #12, "D 12" denies, "12 4"
   presses button 4 of message #12. Codes are single use and expire.
 - Input is accepted ONLY from allow-listed admin numbers (BRG_SIGNAL_ADMIN), and only in:
-  the approvals group (BRG_SIGNAL_GROUP_ID), a direct message to the KidSafe number, or a
+  the approvals group (BRG_SIGNAL_GROUP_ID), a direct message to the Watch number, or a
   "Note to Self" when signal-cli is linked to an admin's own account. A stranger added to the group,
   every other group, and every other sender are dropped without being read or logged.
 - With a group configured, notifications go to the group so every admin can approve.

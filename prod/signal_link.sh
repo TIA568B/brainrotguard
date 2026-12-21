@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Link signal-cli to YOUR Signal account as a secondary device named "KidSafe".
+# Link signal-cli to YOUR Signal account as a secondary device named "Watch".
 # The QR is valid for about 60 seconds: have Signal open at Settings > Linked devices > "+" before you run this.
 #
 #   prod/signal_link.sh            -> writes prod/signal-link.png, prints its path, waits for the scan,
 #                                     then stores the account number in prod/.env and restarts the app.
 #
-# How: the running daemon's JSON-RPC startLink/finishLink (same as `signal-cli link -n KidSafe`, but it
+# How: the running daemon's JSON-RPC startLink/finishLink (same as `signal-cli link -n Watch`, but it
 # works while the daemon runs). Only the app container is on the daemon's network, so the calls go
 # through it. The link URI is passed on stdin, never printed or logged; the PNG is deleted after the scan.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 PNG="$PROD_DIR/signal-link.png"
-NAME="${SIGNAL_DEVICE_NAME:-KidSafe}"
+NAME="${SIGNAL_DEVICE_NAME:-Watch}"
 for c in kidsafe-signal kidsafe-prod; do
   [ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)" = true ] || { echo "$c is not running"; exit 1; }
 done

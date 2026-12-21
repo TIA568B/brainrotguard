@@ -1,5 +1,5 @@
-const STATIC_CACHE = "brainrotguard-static-v7";
-const RUNTIME_CACHE = "brainrotguard-runtime-v7";
+const STATIC_CACHE = "watch-static-v8";
+const RUNTIME_CACHE = "watch-runtime-v8";
 // A navigation that never resolves looks identical to a frozen app: the cached
 // shell paints and nothing else ever happens. Bound it so the origin being
 // unreachable surfaces as an error page instead of an infinite splash screen.
@@ -9,9 +9,7 @@ const STATIC_ASSETS = [
   "/static/style.css",
   "/static/favicon-32.png",
   "/static/favicon.png",
-  "/static/brg-icon-512.png",
-  "/static/logo.png",
-  "/static/brg-logo.png",
+  "/static/watch-logo.png",
   "/static/bg-doodle.png",
   "/static/thumb-preview.js",
   "/static/csp-compat.js",
@@ -92,17 +90,17 @@ function unreachableResponse() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BrainRotGuard is unreachable</title>
+<title>Watch is unreachable</title>
 <style>
   body { margin: 0; min-height: 100vh; display: flex; align-items: center;
-         justify-content: center; background: #0f0f23; color: #f0f0f5;
+         justify-content: center; background: #0e0d14; color: #e8f2ec;
          font-family: system-ui, -apple-system, sans-serif; text-align: center; }
   main { padding: 2rem; max-width: 22rem; }
   h1 { font-size: 1.4rem; margin: 0 0 0.75rem; }
   p { line-height: 1.5; opacity: 0.85; margin: 0 0 1.5rem; }
   code { background: rgba(255,255,255,0.1); padding: 0.15em 0.4em; border-radius: 4px;
          font-size: 0.9em; word-break: break-all; }
-  a { display: inline-block; background: #5b5bd6; color: #fff; text-decoration: none;
+  a { display: inline-block; background: #9ef5bb; color: #0b2416; text-decoration: none;
       padding: 0.7rem 1.6rem; border-radius: 999px; font-weight: 600; }
 </style>
 </head>
