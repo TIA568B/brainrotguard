@@ -1,4 +1,4 @@
-# Security audit: brainrotguard (KidSafe base)
+# Security audit: brainrotguard (Watch base)
 
 Date: 2026-12-19. Commit audited: `65e3cc77ec95c8a323b799d894398dfbb7d79467` (v1.33.0).
 Source: https://github.com/TIA568B/brainrotguard, cloned to `/home/dc/KidSafe`.

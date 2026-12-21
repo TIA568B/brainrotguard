@@ -6,7 +6,7 @@ Signal has no buttons, so every choice comes with a short reply code. Reply with
 
 ## Getting Started
 
-**New to BrainRotGuard? Start here.** Send `/setup` and the bot walks you through everything — adding children, setting time limits, importing channels, and configuring Shorts. No need to memorize commands; each step offers reply codes.
+**New to Watch? Start here.** Send `/setup` and the bot walks you through everything — adding children, setting time limits, importing channels, and configuring Shorts. No need to memorize commands; each step offers reply codes.
 
 | Command | What It Does |
 |---------|-------------|

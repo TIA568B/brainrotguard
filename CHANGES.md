@@ -1,3 +1,17 @@
+# Rebrand: KidSafe is now Watch (branch `claude/stoic-fermat-ofher5`)
+
+| Change | Where |
+|---|---|
+| App name is **Watch** in every locale (the brand is not translated; Norwegian was "HjerneVakt"). Shown in the header, page titles, footer, bot messages, PWA name, iOS home-screen title, offline pages. | `i18n/locales/*.py`, `web/templates/base.html`, `web/templates/toddler_base.html`, `web/static/manifest.webmanifest`, `web/static/offline.html`, `web/static/service-worker.js` |
+| New logo. Source kept at `docs/brand/watch-logo-source.webp`; `prod/make_pwa_icons.py` now builds the header logo, favicons, PWA and Apple icons from it. `brg-logo.png`, `brg-icon-512.png` and `logo.png` are removed. | `web/static/*.png`, `docs/brand/` |
+| Palette from the logo: pastel mint `#9ef5bb` for the UI (buttons, cards, Educational, the time bar) and pastel lilac `#b48af2` for highlights (active and selected states, watch progress, Fun, avatar, focus rings). Warnings use pastel coral and amber. Background `#0e0d14`, the logo's own near-black. All colours are CSS variables in `:root`. | `web/static/style.css`, `web/static/toddler.css`, `web/static/offline.css`, `web/templates/watch.html`, `web/templates/index.html`, `web/templates/login.html` |
+| Toddler mode uses the same mint and lilac pastels for card rings, buttons, progress and the scrubber. | `web/static/toddler.css` |
+| Service worker caches renamed to `watch-static-v8` / `watch-runtime-v8`, so installed apps fetch the new icons and styles. | `web/static/service-worker.js` |
+| Signal setup scripts name the device, profile and group "Watch" / "Watch approvals" for new setups. An existing group keeps its name until renamed in Signal. | `prod/signal_*.sh` |
+| README rewritten for Watch: credits GHJJ123's BrainRotGuard, no donation link, no upstream image/Unraid shortcuts, new screenshots. Docs, licence (original notice kept) and runbook prose updated. | `README.md`, `docs/`, `LICENSE`, `PROD_RUNBOOK.md` |
+
+Kept on purpose: `BRG_*` environment variables, Docker project/container/volume/network names (`brainrotguard`, `kidsafe-prod*`), branch names, the host path `/home/dc/KidSafe`, localStorage keys, and Python class names. Renaming them would break existing `.env` files, orphan the database and Signal volumes, or make every upstream merge conflict.
+
 # Changes on branch `kidsafe-toddler` (base 65e3cc77)
 
 ## Task A: hardening (audit findings 1-5)

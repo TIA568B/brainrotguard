@@ -4,11 +4,11 @@ from i18n import app_name, format_time, format_time_compact, normalize_time_form
 
 
 class TestAppName:
-    def test_defaults_to_brainrotguard_in_english(self):
-        assert app_name("en") == "BrainRotGuard"
+    def test_is_watch_in_english(self):
+        assert app_name("en") == "Watch"
 
-    def test_uses_hjernevakt_in_norwegian(self):
-        assert app_name("nb") == "HjerneVakt"
+    def test_brand_is_not_translated_in_norwegian(self):
+        assert app_name("nb") == "Watch"
 
 
 class TestNormalizeTimeFormat:

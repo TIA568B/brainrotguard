@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deploy BrainRotGuard via Docker
+# Deploy Watch via Docker
 # Usage: ./deploy.sh [TARGET] [REMOTE_PATH]
 
 set -e
@@ -24,7 +24,7 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEMP_TAR="/tmp/brainrotguard.tar"
 
-echo -e "${CYAN}=== Deploying BrainRotGuard to $TARGET ===${NC}"
+echo -e "${CYAN}=== Deploying Watch to $TARGET ===${NC}"
 
 echo -e "${YELLOW}Creating archive...${NC}"
 cd "$SCRIPT_DIR"

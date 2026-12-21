@@ -1,10 +1,14 @@
 <p align="center">
-  <img src="web/static/brg-logo.png" alt="BrainRotGuard" width="300">
+  <img src="docs/brand/watch-logo.png" alt="Watch" width="220">
 </p>
 
 <p align="center">
   <strong>YouTube approval system for kids.</strong><br>
   Your child searches for videos on a tablet. You approve or deny from your phone via Signal.
+</p>
+
+<p align="center">
+  <sub>Watch is a fork of <a href="https://github.com/GHJJ123/brainrotguard">BrainRotGuard</a> by <a href="https://github.com/GHJJ123">GHJJ123</a>. See <a href="#credits">Credits</a>.</sub>
 </p>
 
 ---
@@ -15,11 +19,12 @@
 - [Quick Start](#quick-start)
 - [What You'll Need](#what-youll-need)
 - [Documentation](#documentation)
+- [Credits](#credits)
 - [License](#license)
 
 ## What Is This?
 
-BrainRotGuard puts you in control of what your kids watch on YouTube — without standing over their shoulder.
+Watch puts you in control of what your kids watch on YouTube — without standing over their shoulder.
 
 Your child gets a simple web page on their tablet where they can search YouTube and request videos. Every request sends you a Signal message from ApprovalBot with the video thumbnail, title, channel, and length. You reply with a short code, such as `A 12`, to approve or deny it. If approved, the video starts playing on their tablet automatically.
 
@@ -28,13 +33,13 @@ No YouTube account needed. No ads. No algorithmic rabbit holes. No "up next" aut
 ### How It Works
 
 ```
-Kid's Tablet ----> BrainRotGuard Server ----> Router ----> Signal ----> Parent's Phone
+Kid's Tablet ----> Watch Server ----> Router ----> Signal ----> Parent's Phone
                         |
                   Tablet lockdown (Family Link / Screen Time)
-                  only BrainRotGuard PWA allowed
+                  only the Watch PWA allowed
 ```
 
-1. Kid opens BrainRotGuard on their tablet and searches for a video
+1. Kid opens Watch on their tablet and searches for a video
 2. They tap **Request** on the one they want to watch
 3. You get a Signal message with all the details
 4. You tap **Approve** or **Deny**
@@ -44,15 +49,11 @@ Kid's Tablet ----> BrainRotGuard Server ----> Router ----> Signal ----> Parent's
 
 Works on any screen size — desktop, tablet, and phone:
 
-<img src="docs/screenshots/screenshots-combined.png" alt="BrainRotGuard on desktop, tablet, and phone — homepage, search, watch, and activity views" width="900">
+<img src="docs/screenshots/screenshots-combined.png" alt="Watch on desktop, tablet, and phone — homepage, watch, and activity views" width="900">
 
-### Demo
+### Why BrainRotGuard Was Built
 
-Kid searches, requests a video, parent approves via Signal, video plays:
-
-https://github.com/user-attachments/assets/e36eeb48-bb28-4edd-8d8e-10d2fd30d002
-
-### Why I Built This
+Watch builds on BrainRotGuard, and the reason it exists is the original author's. In GHJJ123's words:
 
 <details>
 <summary>The short version: YouTube's algorithm was winning, and every parental control was either too strict or too loose.</summary>
@@ -83,7 +84,7 @@ Now I curate his content and I can see the difference. He's not parroting gamer 
 - **Channel browsing** — see latest videos from pre-approved channels without needing to request each one
 - **YouTube Shorts** — dedicated Shorts row with portrait thumbnails and a 9:16 player
 - **Thumbnail previews** — hover or scroll to cycle through multiple thumbnails before requesting
-- **Dark theme** — easy on the eyes, designed for tablets
+- **Dark theme** — easy on the eyes, designed for tablets, in soft mint and lilac
 
 ### For Parents
 - **Signal approval** — approve/deny from anywhere with a short reply code
@@ -117,8 +118,8 @@ Now I curate his content and I can see the difference. He's not parroting gamer 
 > **Prerequisites:** [Docker](https://docs.docker.com/get-docker/) and a phone number for the bot's Signal account. Signal setup (signal-cli, linking, the approvals group) is in [PROD_RUNBOOK.md](PROD_RUNBOOK.md#signal-approvals-and-admin-branch-kidsafe-signal). New to this? The **[full setup guide](docs/setup.md)** walks through everything step by step.
 
 ```bash
-git clone https://github.com/GHJJ123/brainrotguard.git
-cd brainrotguard
+git clone https://github.com/TIA568B/brainrotguard.git watch
+cd watch
 cp .env.example .env
 cp config.example.yaml config.yaml
 # Edit .env (Signal settings: see PROD_RUNBOOK.md)
@@ -127,20 +128,7 @@ docker compose up -d
 
 Open `http://<your-server-ip>:8080` on the kid's tablet.
 
-**Pre-built image** (no build step, supports amd64 + arm64):
-```bash
-docker pull ghcr.io/ghjj123/brainrotguard:latest
-```
-See the [full setup guide](docs/setup.md#using-the-pre-built-docker-image) for compose file details.
-
-**Unraid:** Search for **BrainRotGuard** in Community Applications, or download the template manually:
-```bash
-wget -O /boot/config/plugins/dockerMan/templates-user/my-brainrotguard.xml \
-  https://raw.githubusercontent.com/GHJJ123/brainrotguard/main/unraid-template.xml
-```
-See the [full Unraid setup guide](docs/setup.md#installing-on-unraid) for details.
-
-**Important:** You'll also want to [lock down the kid's device](docs/setup.md#step-5-lock-down-the-kids-device) so they can't bypass BrainRotGuard by opening YouTube directly.
+**Important:** You'll also want to [lock down the kid's device](docs/setup.md#step-5-lock-down-the-kids-device) so they can't bypass Watch by opening YouTube directly.
 
 ## What You'll Need
 
@@ -154,7 +142,7 @@ See the [full Unraid setup guide](docs/setup.md#installing-on-unraid) for detail
 
 > **Why Signal?** End-to-end encrypted, already on your phone, and the bot runs on your own server through signal-cli. Telegram support was removed in this fork.
 
-> **Network note:** BrainRotGuard runs on your home network. Your child's device needs to be on the same network to access the web UI. You can approve/deny from anywhere via Signal — you don't need to be home for that part.
+> **Network note:** Watch runs on your home network. Your child's device needs to be on the same network to access the web UI. You can approve/deny from anywhere via Signal — you don't need to be home for that part.
 
 ## Documentation
 
@@ -167,12 +155,12 @@ See the [full Unraid setup guide](docs/setup.md#installing-on-unraid) for detail
 - [Design Decisions](docs/design-decisions.md) — why yt-dlp, SQLite, etc.
 - [Running Without Docker](docs/running-without-docker.md) — plain Python setup (no containers)
 
-## Support
+## Credits
 
-If you find BrainRotGuard useful:
+Watch started as a fork of **[BrainRotGuard](https://github.com/GHJJ123/brainrotguard)** by **[GHJJ123](https://github.com/GHJJ123)**, who designed and built the original approval flow, channel lists, time limits, profiles and web UI. Watch adds Signal approvals (ApprovalBot), toddler mode, the installable app and its own look, and keeps merging upstream changes.
 
-[![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/coffee4jj)
+If you like the idea, please go and star the [original project](https://github.com/GHJJ123/brainrotguard).
 
 ## License
 
-[MIT](LICENSE) — use it however you want.
+[MIT](LICENSE), as the original. The original copyright notice is kept in the licence file.

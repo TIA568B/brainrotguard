@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Register a SEPARATE phone number as the KidSafe Signal account, through the running signal-cli
+# Register a SEPARATE phone number as the Watch Signal account, through the running signal-cli
 # daemon's JSON-RPC (multi-account mode). The daemon keeps running, so nothing else holds its data
 # directory, and the new account is picked up live.
 #
@@ -10,7 +10,7 @@
 #        Signal usually wants one SMS attempt first and allows a voice call after about 60 s).
 #   3. prod/signal_register.sh verify +44KIDSAFE_NUMBER +44YOUR,+44PARTNER
 #        type the 6-digit code when asked (hidden). Saves BRG_SIGNAL_ACCOUNT / BRG_SIGNAL_ADMIN in
-#        prod/.env, names the profile "KidSafe", restarts signal-cli and the app, prints status.
+#        prod/.env, names the profile "Watch", restarts signal-cli and the app, prints status.
 #   4. prod/signal_make_group.sh +44YOUR +44PARTNER    (approvals group)
 #
 #   prod/signal_register.sh status        accounts known to signal-cli + prod status
@@ -47,9 +47,9 @@ case "$cmd" in
     ;;
   verify)
     NUM="${1:?usage: verify <KIDSAFE_NUMBER> <ADMIN_NUMBERS> [--pin]}"; ADMINS="${2:?admin number(s), comma separated}"
-    is_e164 "$NUM" || { echo "KidSafe number must be E.164"; exit 2; }
+    is_e164 "$NUM" || { echo "Watch number must be E.164"; exit 2; }
     IFS=, read -ra A <<< "$ADMINS"
-    for a in "${A[@]}"; do is_e164 "$a" || { echo "admin number $a is not E.164"; exit 2; }; [ "$a" != "$NUM" ] || { echo "admin must be your own number, not the KidSafe number"; exit 2; }; done
+    for a in "${A[@]}"; do is_e164 "$a" || { echo "admin number $a is not E.164"; exit 2; }; [ "$a" != "$NUM" ] || { echo "admin must be your own number, not the Watch number"; exit 2; }; done
     need_running
     read_secret "Verification code"
     CODE="${SECRET//-/}"; unset SECRET
@@ -62,7 +62,7 @@ print(json.dumps(p))' "$NUM" | sig_rpc verify 60 >/dev/null
     unset CODE PIN
     env_set BRG_SIGNAL_ACCOUNT "$NUM"
     env_set BRG_SIGNAL_ADMIN "$ADMINS"
-    echo "{\"account\":\"$NUM\",\"name\":\"KidSafe\"}" | sig_rpc updateProfile 30 >/dev/null || echo "note: profile name not set (not required)"
+    echo "{\"account\":\"$NUM\",\"name\":\"Watch\"}" | sig_rpc updateProfile 30 >/dev/null || echo "note: profile name not set (not required)"
     DC restart signal-cli >/dev/null
     wait_healthy 30 kidsafe-signal || echo "warning: signal-cli not healthy yet"
     DC up -d app >/dev/null

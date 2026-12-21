@@ -2,12 +2,12 @@
 
 # Setup Guide
 
-Full walkthrough for getting BrainRotGuard running. If you already know your way around Docker and Telegram bots, the [Quick Start in the README](../README.md#quick-start) may be all you need.
+Full walkthrough for getting Watch running. If you already know your way around Docker and Telegram bots, the [Quick Start in the README](../README.md#quick-start) may be all you need.
 
 ## Contents
 - [Step 1: Create a Telegram Bot](#step-1-create-a-telegram-bot)
 - [Step 2: Get Your Chat ID](#step-2-get-your-chat-id)
-- [Step 3: Install BrainRotGuard](#step-3-install-brainrotguard)
+- [Step 3: Install Watch](#step-3-install-watch)
 - [Step 4: Start It Up](#step-4-start-it-up)
 - [Step 5: Lock Down the Kid's Device](#step-5-lock-down-the-kids-device)
 - [Using the Pre-Built Docker Image](#using-the-pre-built-docker-image)
@@ -18,7 +18,7 @@ Full walkthrough for getting BrainRotGuard running. If you already know your way
 
 1. Open Telegram and search for **@BotFather**
 2. Send `/newbot`
-3. Choose a name (e.g., "BrainRotGuard") and a username (e.g., "mybrainrotguard_bot")
+3. Choose a name (e.g., "Watch") and a username (e.g., "mybrainrotguard_bot")
 4. BotFather gives you a **token** — it looks like `123456789:ABCdefGhIjKlMnOpQrStUvWxYz`. Copy it, you'll need it in Step 3.
 
 ## Step 2: Get Your Chat ID
@@ -30,11 +30,11 @@ Full walkthrough for getting BrainRotGuard running. If you already know your way
    ```
 3. Look for `"chat":{"id":123456789}` in the response — that number is your **chat ID**
 
-## Step 3: Install BrainRotGuard
+## Step 3: Install Watch
 
 ```bash
 # Download the project
-git clone https://github.com/GHJJ123/brainrotguard.git
+git clone https://github.com/TIA568B/brainrotguard.git
 cd brainrotguard
 
 # Create your secrets file
@@ -85,24 +85,24 @@ docker compose up -d --build
 
 ## Step 5: Lock Down the Kid's Device
 
-Without this step, your kid can just open youtube.com in a browser or use the YouTube app and bypass BrainRotGuard entirely. The recommended approach is to install BrainRotGuard as a PWA and restrict browser access on the device.
+Without this step, your kid can just open youtube.com in a browser or use the YouTube app and bypass Watch entirely. The recommended approach is to install Watch as a PWA and restrict browser access on the device.
 
 ### Android (Google Family Link)
 
-1. **Install BrainRotGuard as a PWA**: Open Chrome on the kid's tablet, go to `http://<your-server-ip>:8080`, tap the menu (three dots) > **Add to Home screen**. This creates a standalone app.
+1. **Install Watch as a PWA**: Open Chrome on the kid's tablet, go to `http://<your-server-ip>:8080`, tap the menu (three dots) > **Add to Home screen**. This creates a standalone app.
 2. **Set up Family Link**: Install [Google Family Link](https://families.google.com/familylink/) on your phone and the kid's tablet.
-3. **Block browser apps**: In Family Link, go to **Controls** > **App limits** and block Chrome, Samsung Internet, and any other browser apps. The BrainRotGuard PWA will continue to work — it runs in its own app container.
+3. **Block browser apps**: In Family Link, go to **Controls** > **App limits** and block Chrome, Samsung Internet, and any other browser apps. The Watch PWA will continue to work — it runs in its own app container.
 4. **Block the YouTube app**: Also block the YouTube and YouTube Kids apps if installed.
 
 ### iOS / iPad (Screen Time)
 
-1. **Install BrainRotGuard as a PWA**: Open Safari, go to `http://<your-server-ip>:8080`, tap **Share** > **Add to Home Screen**.
+1. **Install Watch as a PWA**: Open Safari, go to `http://<your-server-ip>:8080`, tap **Share** > **Add to Home Screen**.
 2. **Enable Screen Time**: Go to **Settings** > **Screen Time** > **Content & Privacy Restrictions** > **Content Restrictions** > **Web Content**.
-3. **Limit websites**: Choose **Allowed Websites Only** and add your BrainRotGuard URL (e.g., `http://10.71.1.27:8080`). This blocks all other web browsing while keeping the PWA functional.
+3. **Limit websites**: Choose **Allowed Websites Only** and add your Watch URL (e.g., `http://10.71.1.27:8080`). This blocks all other web browsing while keeping the PWA functional.
 
 ### DNS blocking (optional second layer)
 
-DNS blocking closes a gap the app itself cannot: a second device, or a browser tab that simply goes to youtube.com directly. Whether it works depends on which embed origin BrainRotGuard is using.
+DNS blocking closes a gap the app itself cannot: a second device, or a browser tab that simply goes to youtube.com directly. Whether it works depends on which embed origin Watch is using.
 
 **With the default `youtube-nocookie.com` embeds** (v1.32.0+), it works. Block `www.youtube.com` and allow only what the embedded player needs:
 
@@ -116,25 +116,25 @@ The player loads from `youtube-nocookie.com`, and YouTube's own site does not se
 
 **With `BRG_EMBED_HOST=https://www.youtube.com`**, it cannot work. Playback requires allowing `www.youtube.com`, and DNS cannot tell an embedded player apart from a browser tab — same domain, same query. On that setting, use the device-level controls above instead.
 
-**The tradeoff.** Nocookie embeds drop the signed-in Google session, so YouTube's bot detection may show "Sign in to confirm you're not a bot" on anonymous embedded playback. If that appears, set `BRG_EMBED_HOST=https://www.youtube.com` and restart — at the cost of the DNS enforcement described above. See [#36](https://github.com/GHJJ123/brainrotguard/issues/36) and [#38](https://github.com/GHJJ123/brainrotguard/issues/38).
+**The tradeoff.** Nocookie embeds drop the signed-in Google session, so YouTube's bot detection may show "Sign in to confirm you're not a bot" on anonymous embedded playback. If that appears, set `BRG_EMBED_HOST=https://www.youtube.com` and restart — at the cost of the DNS enforcement described above. See upstream issues [GHJJ123/brainrotguard#36](https://github.com/GHJJ123/brainrotguard/issues/36) and [GHJJ123/brainrotguard#38](https://github.com/GHJJ123/brainrotguard/issues/38).
 
 DNS blocking is bypassed by encrypted DNS (DoH), which most browsers enable without admin rights, and by a phone hotspot or VPN. Treat it as a layer, not a wall — the device-level controls above are what actually hold.
 
 ## Using the Pre-Built Docker Image
 
-If you don't want to build from source, you can pull the pre-built image from GitHub Container Registry. It supports both `amd64` and `arm64` (Raspberry Pi, Unraid, etc.).
+If you don't want to build from source, you can pull the pre-built image from GitHub Container Registry. It is published by the Docker Publish workflow when a release is made on this repository, so it exists only once there is a release. It supports both `amd64` and `arm64` (Raspberry Pi, Unraid, etc.).
 
 ```bash
-docker pull ghcr.io/ghjj123/brainrotguard:latest
+docker pull ghcr.io/tia568b/brainrotguard:latest
 ```
 
 Then use the example compose file instead of building locally:
 
 ```bash
 # Download config and env templates
-curl -O https://raw.githubusercontent.com/GHJJ123/brainrotguard/main/config.example.yaml
-curl -O https://raw.githubusercontent.com/GHJJ123/brainrotguard/main/.env.example
-curl -O https://raw.githubusercontent.com/GHJJ123/brainrotguard/main/docker-compose.example.yml
+curl -O https://raw.githubusercontent.com/TIA568B/brainrotguard/main/config.example.yaml
+curl -O https://raw.githubusercontent.com/TIA568B/brainrotguard/main/.env.example
+curl -O https://raw.githubusercontent.com/TIA568B/brainrotguard/main/docker-compose.example.yml
 
 # Set up your config
 cp config.example.yaml config.yaml
@@ -153,25 +153,21 @@ docker compose -f docker-compose.example.yml up -d
 
 ## Installing on Unraid
 
-### Option A: Community Apps (Recommended)
-
-If BrainRotGuard is available in Community Applications, search for **BrainRotGuard** in the **Apps** tab and click **Install**. The template will pre-fill all the fields — just enter your Telegram bot token and chat ID.
-
-### Option B: Template File
+### Option A: Template File
 
 Download the template XML to your Unraid flash drive, then use it from the Add Container dropdown:
 
 1. Open an Unraid terminal (or SSH in) and run:
    ```bash
    wget -O /boot/config/plugins/dockerMan/templates-user/my-brainrotguard.xml \
-     https://raw.githubusercontent.com/GHJJ123/brainrotguard/main/unraid-template.xml
+     https://raw.githubusercontent.com/TIA568B/brainrotguard/main/unraid-template.xml
    ```
 2. Go to **Docker** > **Add Container**
-3. In the **Template** dropdown, select **BrainRotGuard**
+3. In the **Template** dropdown, select **Watch**
 4. Fill in your **Telegram Bot Token** and **Admin Chat ID**
 5. Click **Apply**
 
-### Option C: Manual Install
+### Option B: Manual Install
 
 If you prefer to set up each field yourself:
 
@@ -180,9 +176,9 @@ If you prefer to set up each field yourself:
 
    | Field | Value |
    |-------|-------|
-   | **Name** | `BrainRotGuard` |
-   | **Repository** | `ghcr.io/ghjj123/brainrotguard:latest` |
-   | **Icon URL** | `https://raw.githubusercontent.com/GHJJ123/brainrotguard/main/web/static/brg-icon-512.png` |
+   | **Name** | `Watch` |
+   | **Repository** | `ghcr.io/tia568b/brainrotguard:latest` |
+   | **Icon URL** | `https://raw.githubusercontent.com/TIA568B/brainrotguard/main/web/static/watch-logo.png` |
    | **WebUI** | `http://[IP]:[PORT:8080]` |
    | **Network Type** | Bridge |
 
@@ -204,7 +200,7 @@ If you prefer to set up each field yourself:
    | Config Type | Path |
    | Name | `Database` |
    | Container Path | `/app/db` |
-   | Host Path | `/mnt/user/appdata/brainrotguard/db` |
+   | Host Path | `/mnt/user/appdata/watch/db` |
    | Access Mode | Read/Write |
 
    **Variables (add each one separately):**
