@@ -237,3 +237,11 @@ Watch has its own number, `+44WATCH_NUMBER`. It must be able to receive an SMS o
   - `prod/rollback.sh` switches the app to `kidsafe-prod:rollback`, the image from before the last `update.sh`.
   - `prod/rollback.sh kidsafe-prod:before-rollback` undoes it.
   - Tested on 2026-12-19: switching to the pre-Signal image and back left the app healthy both times.
+
+## Home Assistant token
+- The API is on in prod. The token is the file `prod/secrets/ha_token` (folder mode 700, file mode 640 with group 999 so the container user can read it; gitignored). Compose mounts it as the secret `ha_token` at `/run/secrets/ha_token`, and `BRG_HA_TOKEN_FILE` points there.
+- `prod/update.sh` needs the file to exist (compose refuses to start without it).
+- Check: `/api/ha/state` gives 401 without the token and 200 with it. Never print the token.
+- Rotate: write a new file, `docker compose ... up -d`, then enter the new token in the HA integration (reauth). Turn it off: remove the `BRG_HA_TOKEN_FILE` line and the `secrets` entries, then redeploy. The API then answers 404.
+- Setup in HA and the limits: `docs/home-assistant.md`.
+

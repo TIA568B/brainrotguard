@@ -1,3 +1,19 @@
+# Home Assistant integration (branch `feat/home-assistant`)
+
+| Change | Where |
+|---|---|
+| Token-protected API: `GET /api/ha/state`, `POST /api/ha/command` (pause, play, skip_random, timer, timer_cancel, kill, kill_off, bonus_minutes). Off (404) until `BRG_HA_TOKEN_FILE` holds a token of 32+ characters. Bearer token, constant-time compare, 10 failures in 5 minutes then 429. Bypasses the PIN, the toddler lock and the `/kill` screen. | `web/ha_auth.py`, `web/routers/ha_api.py`, `web/middleware.py`, `config.py` |
+| Player link: the child's player posts its state to `POST /api/player/sync` every 3 s and gets one command back. State is in memory only. | `data/player_state.py`, `web/routers/player_sync.py`, `web/static/player-sync.js`, `web/static/toddler-player.js`, `web/templates/watch.html` |
+| Shared helpers: `KILL_DEFAULT_SEC` in `data/playback_stop.py`, `utils.add_bonus_minutes`, `playable_videos` and `bedtime_on` in `web/playback.py`. `skip_random` uses `playable_videos`, so bedtime mode, limits and spent categories apply. | `utils.py`, `bot/timelimits.py`, `web/playback.py` |
+| HA custom integration, Lovelace card and HACS files. | `homeassistant/` |
+| Prod: Docker secret `ha_token` from `prod/secrets/ha_token` (gitignored). | `prod/docker-compose.prod.yml`, `.gitignore` |
+
+Notes:
+- `player-sync.js` is never cached by the service worker, like the toddler files, and is loaded with a `?v=` hash.
+- A skip from HA opens the video through the normal `/toddler/play/<id>` path, so every check is the same as a tap.
+- Category budgets (learning, fun) are per-profile sensors in HA, off by default, not server sensors.
+- The HA tests use Home Assistant's own `aioclient_mock`, not `aioresponses` (it does not work with current aiohttp).
+
 # Bedtime mode (branch `feat/bedtime-mode`)
 
 | Change | Where |
