@@ -316,6 +316,7 @@
     var viewGrid = document.getElementById('tview');
     var chanBtn = document.getElementById('tb-channels');
     var backBtn = document.getElementById('tb-home');
+    var searchBtn = document.getElementById('tb-search');
     var viewSeq = 0;
 
     function card(v, i) {
@@ -378,6 +379,43 @@
         return a;
     }
 
+    // One emoji tile of the search screen. Text only through textContent.
+    function searchTile(term, i) {
+        var a = document.createElement('a');
+        a.className = 'tterm c' + (i % 4);
+        a.href = '/toddler';
+        a.setAttribute('data-term', term.id);
+        a.setAttribute('aria-label', term.label || '');
+        var emoji = document.createElement('span');
+        emoji.className = 'tterm-emoji';
+        emoji.setAttribute('aria-hidden', 'true');
+        emoji.textContent = term.emoji || '';
+        var word = document.createElement('span');
+        word.className = 'tterm-word';
+        word.textContent = term.label || '';
+        a.appendChild(emoji);
+        a.appendChild(word);
+        return a;
+    }
+
+    // A round arrow over the bottom edge of the tiles while there are more rows below.
+    function markMore(box) {
+        var more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'tsearch-more';
+        more.setAttribute('aria-label', '\u2193');
+        more.textContent = '\u2B07\uFE0F';
+        more.hidden = true;
+        viewGrid.appendChild(more);
+        function update() { more.hidden = box.scrollTop + box.clientHeight >= box.scrollHeight - 2; }
+        more.addEventListener('click', function () {
+            box.scrollBy({top: box.clientHeight, behavior: 'smooth'});
+        });
+        box.addEventListener('scroll', update);
+        window.addEventListener('resize', update);
+        update();
+    }
+
     function fill(nodes, loading) {
         while (viewGrid.firstChild) viewGrid.removeChild(viewGrid.firstChild);
         nodes.forEach(function (n) { viewGrid.appendChild(n); });
@@ -413,20 +451,36 @@
             fill([], true);
             fetchView('/toddler/channel?c=' + encodeURIComponent(st.channel || ''),
                       function (d) { fill((d.videos || []).map(card)); });
+        } else if (view === 'search') {
+            fill([], true);
+            fetchView('/toddler/search', function (d) {
+                var box = document.createElement('div');
+                box.className = 'tsearch';
+                (d.terms || []).forEach(function (t, i) { box.appendChild(searchTile(t, i)); });
+                fill([box]);
+                markMore(box);
+            });
+        } else if (view === 'term') {
+            fill([], true);
+            fetchView('/toddler/search/videos?term=' + encodeURIComponent(st.term || ''),
+                      function (d) { fill((d.videos || []).map(card)); });
         } else {
             viewSeq++;
             window.scrollTo(0, 0);
         }
     }
 
-    function go(view, channel) {
+    function go(view, key) {
         var here = history.state || {view: 'home', depth: 0};
-        var st = {view: view, channel: channel || '', depth: (here.depth || 0) + 1};
+        var st = {view: view, depth: (here.depth || 0) + 1};
+        if (view === 'channel') st.channel = key || '';
+        if (view === 'term') st.term = key || '';
         history.pushState(st, '', '/toddler');
         showView(st);
     }
 
     chanBtn.addEventListener('click', function (e) { e.preventDefault(); go('channels'); });
+    if (searchBtn) searchBtn.addEventListener('click', function (e) { e.preventDefault(); go('search'); });
 
     // The button under the home grid: swap in videos not on screen yet, in a new order.
     var shuffleBtn = document.getElementById('tb-shuffle');
@@ -455,6 +509,12 @@
         if (depth > 0) history.go(-depth); else showView(null);
     });
     viewGrid.addEventListener('click', function (e) {
+        var t = e.target.closest && e.target.closest('a.tterm[data-term]');
+        if (t) {
+            e.preventDefault();
+            go('term', t.getAttribute('data-term'));
+            return;
+        }
         var a = e.target.closest && e.target.closest('a.tchan[data-channel]');
         if (!a) return;
         e.preventDefault();

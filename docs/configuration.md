@@ -106,3 +106,11 @@ If you skip `config.yaml` entirely, everything falls back to environment variabl
 | `BRG_BASE_URL` | LAN URL for links in chat messages (e.g. `http://192.168.1.100:8080`) | — |
 | `BRG_EMBED_HOST` | Player iframe origin (`https://www.youtube-nocookie.com` or `https://www.youtube.com`) — see [Player Embed Origin](#player-embed-origin) | `https://www.youtube-nocookie.com` |
 | `BRG_DB_PATH` | SQLite database path | `db/videos.db` |
+
+## Adding a search term
+
+The toddler view's Search screen shows one emoji tile per term. To add one:
+
+1. Add a `SearchTerm(...)` line to `SEARCH_TERMS` in `web/search_terms.py`: an id (lower case, `[a-z0-9-]+`), an emoji, a label and the matching words (English and Norwegian). A video matches when its title or channel name holds one of the words as a whole word (a trailing `s` or `es` is allowed).
+2. Add the Norwegian label to `i18n/locales/nb.py`.
+3. Run `pytest tests/test_toddler.py`. The tests expect the nine first-release terms in order, so add yours after them. The screen shows 12 tiles at a time and scrolls by row for more.

@@ -25,7 +25,8 @@ _ROOT_AUTH_EXEMPT = ("/manifest.webmanifest", "/service-worker.js")
 
 
 # The toddler view's JSON endpoints (GET), which its script reads for "sleep".
-_TODDLER_JSON = ("/toddler/play/", "/toddler/channels", "/toddler/channel", "/toddler/shuffle")
+_TODDLER_JSON = ("/toddler/play/", "/toddler/channels", "/toddler/channel", "/toddler/shuffle",
+                 "/toddler/search")
 
 
 def _is_toddler_json(path: str) -> bool:

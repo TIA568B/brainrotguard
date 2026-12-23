@@ -29,11 +29,13 @@ main { flex: 1; padding: var(--gap); }
 .tbar-top .tbtn-top { width: 15vmin; height: 15vmin; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; }
 .tbar-top .tbtn-top svg { width: 62%; height: 62%; fill: none; stroke: #000; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .tbar-top .tbtn-chan { background: #b48af2; }
+.tbar-top .tbtn-search { background: #9ef5bb; }
 .tbar-top .tbtn-back { background: #fff; }
 /* Which screen is showing: the home grid, or the channels / one channel area. */
-body:not([data-view="channels"]):not([data-view="channel"]) #tview { display: none; }
-body[data-view="channels"] #thome, body[data-view="channel"] #thome,
-body[data-view="channels"] .tshuffle-row, body[data-view="channel"] .tshuffle-row { display: none; }
+body:not([data-view="channels"]):not([data-view="channel"]):not([data-view="search"]):not([data-view="term"]) #tview { display: none; }
+body[data-view="channels"] #thome, body[data-view="channel"] #thome, body[data-view="search"] #thome, body[data-view="term"] #thome,
+body[data-view="channels"] .tshuffle-row, body[data-view="channel"] .tshuffle-row,
+body[data-view="search"] .tshuffle-row, body[data-view="term"] .tshuffle-row { display: none; }
 /* The shuffle button under the home grid: new videos in a new order */
 .tshuffle-row { display: flex; justify-content: center; padding: 2vmin 0 calc(6vmin + env(safe-area-inset-bottom, 0px)); }
 .tshuffle-row .tshuffle { width: 24vmin; height: 24vmin; min-width: 0; min-height: 0; padding: 0; border-radius: 50%;
@@ -42,8 +44,28 @@ body[data-view="channels"] .tshuffle-row, body[data-view="channel"] .tshuffle-ro
 .tshuffle[aria-busy="true"] svg { animation: tspin 0.8s linear infinite; }
 @keyframes tspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .tshuffle[aria-busy="true"] svg { animation: none; } }
-body:not([data-view="channels"]):not([data-view="channel"]) .tbtn-back { visibility: hidden; }
-body[data-view="channels"] .tbtn-chan { visibility: hidden; }
+body:not([data-view="channels"]):not([data-view="channel"]):not([data-view="search"]):not([data-view="term"]) .tbtn-back { visibility: hidden; }
+body[data-view="channels"] .tbtn-chan, body[data-view="search"] .tbtn-search { visibility: hidden; }
+
+/* Search: emoji tiles, exactly 12 in view (3x4 portrait, 4x3 landscape); more rows scroll in by row. */
+.tsearch { --cols: 3; --rows: 4; --area-h: calc(100vh - 15vmin - 4 * var(--gap));
+    grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    grid-auto-rows: calc((var(--area-h) - (var(--rows) - 1) * var(--gap)) / var(--rows));
+    gap: var(--gap); height: var(--area-h); overflow-y: auto;
+    scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+@supports (height: 100dvh) { .tsearch { --area-h: calc(100dvh - 15vmin - 4 * var(--gap)); } }
+.tsearch::-webkit-scrollbar { display: none; }
+@media (orientation: landscape) { .tsearch { --cols: 4; --rows: 3; } }
+.tterm { scroll-snap-align: start; min-width: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-radius: var(--radius); background: var(--card-ring, #222); text-decoration: none; color: #000;
+    transition: transform .12s ease-out; }
+.tterm:active { transform: scale(0.95); }
+.tterm-emoji { font-size: 14vmin; line-height: 1; }
+.tterm-word { font-size: 5vmin; font-weight: 700; }
+.tsearch-more { position: fixed; left: 50%; bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+    width: 14vmin; height: 14vmin; padding: 0; border: 0; border-radius: 50%; background: #ffd60a; font-size: 8vmin;
+    cursor: pointer; box-shadow: 0 1vmin 4vmin rgba(0, 0, 0, .5); }
+.tsearch-more[hidden] { display: none; }
 
 /* A channel: up to four of its thumbnails in one big tile. */
 .tchan { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden;
@@ -175,14 +197,14 @@ body.tp-open { overflow: hidden; overscroll-behavior: none; }
 }
 @media (orientation: portrait) and (max-width: 520px) { .tgrid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .tcard, .tp-home, .tp-big, .tp-bottom { transition: none; }
-    .tcard:active, .tile:active, .tbtn:active { transform: none; } }
+    .tcard:active, .tile:active, .tbtn:active, .tterm:active { transform: none; } }
 
 /* Home-screen app: keep cards and buttons out from under the notch, status bar and home bar (viewport-fit=cover). */
 body.toddler { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 .tp-home { top: calc(var(--gap) + env(safe-area-inset-top, 0px)); left: calc(var(--gap) + env(safe-area-inset-left, 0px)); }
 .tp-sound { top: calc(var(--gap) + env(safe-area-inset-top, 0px)); right: calc(var(--gap) + env(safe-area-inset-right, 0px)); }
 .tp-bottom { padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px)); }
-.tbtn:focus-visible, .tcard:focus-visible { outline: 1vmin solid #b48af2; outline-offset: 0.5vmin; }
+.tbtn:focus-visible, .tcard:focus-visible, .tterm:focus-visible { outline: 1vmin solid #b48af2; outline-offset: 0.5vmin; }
 
 /* The /kill screen: one big sleeping face and when videos come back */
 .tpaused-box { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }

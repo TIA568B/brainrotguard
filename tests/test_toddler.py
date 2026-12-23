@@ -539,3 +539,147 @@ def test_going_home_locks_the_gate_again(store):
     r = c.get("/toddler/gate", follow_redirects=False)
     assert r.status_code == 200 and 'name="cid"' in r.text      # the puzzle, not straight into settings
     assert c.get("/toddler/settings", follow_redirects=False).headers["location"] == "/toddler/gate"
+
+
+# --- search with emoji tiles ---
+
+def _titled(store, rows, status="approved"):
+    """Add approved videos: (video_id, title, channel) rows."""
+    for vid, title, chan in rows:
+        store.add_video(vid, title, chan, thumbnail_url=f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                        duration=100, profile_id="kid")
+        store.update_status(vid, status, profile_id="kid")
+
+
+def test_search_terms_are_the_nine_in_order():
+    from web.search_terms import SEARCH_TERMS, term_by_id
+    assert [(t.id, t.emoji) for t in SEARCH_TERMS] == [
+        ("dog", "🐶"), ("baby", "👶"), ("cat", "🐱"), ("bus", "🚌"), ("car", "🚗"),
+        ("nature", "🌳"), ("nursery", "🧸"), ("school", "🏫"), ("park", "🛝")]
+    assert len({t.id for t in SEARCH_TERMS}) == 9
+    assert term_by_id("dog").label == "Dog" and term_by_id("nope") is None
+
+
+@pytest.mark.parametrize("term,video,hit", [
+    ("dog", {"title": "A happy dog"}, True),
+    ("dog", {"title": "x", "channel_name": "Puppy Club"}, True),
+    ("dog", {"title": "DOG DAY"}, True),
+    ("cat", {"title": "Cats at play"}, True),
+    ("dog", {"title": "Hunden Rex", "channel_name": ""}, False),
+    ("dog", {"title": "Liten hund på tur"}, True),
+    ("nature", {"title": "Natur og skog"}, True),
+    ("park", {"title": "Lekeplass på låven"}, True),
+    ("dog", {"title": "Hundeøre og blåbær"}, False),
+    ("park", {"title": "Ny lekeplass"}, True),
+    ("dog", {"title": "Trains", "channel_name": None}, False),
+    ("bus", {"title": "The business trip"}, False),
+    ("car", {"title": "A scary story"}, False),
+    ("cat", {"title": "Category five"}, False),
+])
+def test_search_match_rules(term, video, hit):
+    from web.search_terms import matches, term_by_id
+    assert matches(term_by_id(term), video) is hit
+
+
+def test_search_terms_are_listed_in_order_and_translated(store):
+    c = _client(store)
+    d = c.get("/toddler/search").json()
+    assert [(t["id"], t["emoji"], t["label"]) for t in d["terms"]][:3] == [
+        ("dog", "🐶", "Dog"), ("baby", "👶", "Baby"), ("cat", "🐱", "Cat")]
+    assert len(d["terms"]) == 9
+    c.app.state.locale = "nb"
+    assert [t["label"] for t in c.get("/toddler/search").json()["terms"]] == [
+        "Hund", "Baby", "Katt", "Buss", "Bil", "Natur", "Barnehage", "Skole", "Park"]
+
+
+def test_search_endpoints_need_a_toddler_profile_and_a_known_term(store):
+    c = _client(store)
+    assert c.get("/toddler/search/videos", params={"term": "nope"}).status_code == 404
+    assert c.get("/toddler/search/videos").status_code == 404
+    assert c.get("/toddler/search/videos", params={"term": "x" * 40}).status_code == 422
+    store.set_toddler_mode("kid", False)
+    assert c.get("/toddler/search").status_code == 404
+    assert c.get("/toddler/search/videos", params={"term": "dog"}).status_code == 404
+
+
+def test_search_videos_only_approved_matches_newest_first_and_capped(store):
+    from web.routers.toddler import MAX_TILES
+    c = _client(store)
+    _titled(store, [("dogdenied01", "Dog denied", "A")], status="denied")
+    _titled(store, [("dogspent001", "Dog spent", "A"), ("cat00000001", "Cat video", "A")])
+    from data.child_store import ChildStore
+    store.set_video_category("dogspent001", "edu", profile_id="kid")
+    store.set_video_category("cat00000001", "fun", profile_id="kid")
+    cs = ChildStore(store, "kid")
+    cs.set_setting("edu_limit_minutes", "1")
+    cs.set_setting("fun_limit_minutes", "30")
+    store.record_watch_seconds("dogspent001", 90, profile_id="kid")     # edu budget used up
+    _with_channels(c, {"UCd": ("Dogs", [f"d{i:010d}" for i in range(MAX_TILES + 5)])})
+    from web.cache import get_profile_cache
+    for i, v in enumerate(get_profile_cache(c.app.state, "kid")["channels"]["UCd"]):
+        v["title"] = "A dog"
+        v["timestamp"] = 1000 + i
+    vids = [v["video_id"] for v in c.get("/toddler/search/videos", params={"term": "dog"}).json()["videos"]]
+    assert len(vids) == MAX_TILES
+    assert vids[0] == f"d{MAX_TILES + 4:010d}" and vids == sorted(vids, reverse=True)
+    assert "dogdenied01" not in vids and "dogspent001" not in vids and "cat00000001" not in vids
+    cats = [v["video_id"] for v in c.get("/toddler/search/videos", params={"term": "cat"}).json()["videos"]]
+    assert cats == ["cat00000001"]
+
+
+def test_search_views_respect_bedtime_and_timer(store):
+    from data.child_store import ChildStore
+    from data import playback_stop as ps
+    _titled(store, [("dog00000001", "Dog", "A")])
+    c = _client(store)
+    assert c.get("/toddler/search").json()["terms"]
+    ps.set_timer(store, 120, now=__import__("time").time() - 200)       # it went off a minute ago
+    assert c.get("/toddler/search").json() == {"sleep": True}
+    assert c.get("/toddler/search/videos", params={"term": "dog"}).json() == {"sleep": True}
+    ps.clear_timer(store)
+    ChildStore(store, "kid").set_setting("daily_limit_minutes", "1")
+    store.record_watch_seconds("dog00000001", 90, profile_id="kid")
+    assert c.get("/toddler/search").json() == {"sleep": True}
+    assert c.get("/toddler/search/videos", params={"term": "dog"}).json() == {"sleep": True}
+    assert 'id="tb-search"' not in c.get("/toddler").text
+
+
+def test_search_writes_nothing_and_never_calls_youtube(store, monkeypatch):
+    import youtube.extractor as ex
+    _titled(store, [("dog00000001", "Dog", "A")])
+    c = _client(store)
+
+    def boom(*a, **k):
+        raise AssertionError("YouTube must not be called")
+    for name in dir(ex):
+        if name.startswith(("search", "extract", "fetch")) and callable(getattr(ex, name)):
+            monkeypatch.setattr(ex, name, boom)
+
+    def counts():
+        return tuple(store.conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+                     for t in ("videos", "search_log"))
+    before = counts()
+    c.get("/toddler/search")
+    assert c.get("/toddler/search/videos", params={"term": "dog"}).json()["videos"]
+    assert counts() == before
+
+
+def test_locked_session_reaches_search_but_not_normal_search(store):
+    c = _client(store)
+    assert c.get("/toddler/search", follow_redirects=False).status_code == 200
+    assert c.get("/toddler/search/videos", params={"term": "dog"}, follow_redirects=False).status_code == 200
+    assert c.get("/search", follow_redirects=False).status_code == 303
+
+
+def test_home_has_search_button_and_no_request_path(store):
+    html = _client(store).get("/toddler").text
+    assert 'id="tb-search"' in html
+    assert html.index('id="tb-channels"') < html.index('id="tb-search"') < html.index("tbtn-gear")
+    assert "<form" not in html and "/request" not in html
+    assert len(re.findall(r"<input\b", html)) == 1
+
+
+def test_search_grid_is_twelve_tiles_by_design():
+    css = (__import__("pathlib").Path(__file__).resolve().parent.parent / "web/static/toddler.css").read_text()
+    assert re.search(r"\.tsearch \{[^}]*--cols: 3; --rows: 4;", css)
+    assert re.search(r"landscape\) \{ \.tsearch \{ --cols: 4; --rows: 3; \}", css)
