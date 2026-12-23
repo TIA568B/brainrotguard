@@ -233,3 +233,47 @@ class TestWebConfig:
         """embed_host lands in an iframe src — only the two known origins may pass."""
         monkeypatch.setenv("BRG_EMBED_HOST", value)
         assert WebConfig().embed_host == "https://www.youtube-nocookie.com"
+
+
+class TestHaToken:
+    TOKEN = "t" * 40
+
+    def _clear(self, monkeypatch):
+        monkeypatch.delenv("BRG_HA_TOKEN_FILE", raising=False)
+        monkeypatch.delenv("BRG_HA_TOKEN", raising=False)
+
+    def test_off_by_default(self, monkeypatch):
+        self._clear(monkeypatch)
+        assert WebConfig().ha_token == ""
+
+    def test_file_wins_over_env(self, monkeypatch, tmp_path):
+        f = tmp_path / "ha_token"
+        f.write_text("f" * 40)
+        monkeypatch.setenv("BRG_HA_TOKEN_FILE", str(f))
+        monkeypatch.setenv("BRG_HA_TOKEN", "e" * 40)
+        assert WebConfig().ha_token == "f" * 40
+
+    def test_env_fallback(self, monkeypatch):
+        self._clear(monkeypatch)
+        monkeypatch.setenv("BRG_HA_TOKEN", self.TOKEN)
+        assert WebConfig().ha_token == self.TOKEN
+
+    def test_whitespace_stripped(self, monkeypatch, tmp_path):
+        self._clear(monkeypatch)
+        f = tmp_path / "ha_token"
+        f.write_text("\n  " + self.TOKEN + " \n")
+        monkeypatch.setenv("BRG_HA_TOKEN_FILE", str(f))
+        assert WebConfig().ha_token == self.TOKEN
+
+    def test_short_token_disabled_and_not_logged(self, monkeypatch, caplog):
+        self._clear(monkeypatch)
+        monkeypatch.setenv("BRG_HA_TOKEN", "short-secret-value")
+        assert WebConfig().ha_token == ""
+        assert "short-secret-value" not in caplog.text
+
+    def test_missing_file_means_off(self, monkeypatch, tmp_path):
+        self._clear(monkeypatch)
+        monkeypatch.setenv("BRG_HA_TOKEN_FILE", str(tmp_path / "nope"))
+        monkeypatch.setenv("BRG_HA_TOKEN", self.TOKEN)
+        assert WebConfig().ha_token == ""
+

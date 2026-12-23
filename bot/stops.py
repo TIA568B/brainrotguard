@@ -6,8 +6,7 @@ from bot.ui import Context, Update
 from data import bedtime as bt
 from utils import resolve_setting
 from data import playback_stop as ps
-
-KILL_DEFAULT_SEC = 30 * 60
+from data.playback_stop import KILL_DEFAULT_SEC
 
 
 class StopsMixin:

@@ -234,6 +234,14 @@ def get_bonus_minutes(store, today_str: str) -> int:
     return 0
 
 
+def add_bonus_minutes(store, minutes: int, today_str: str) -> int:
+    """Add bonus minutes for today (resets on a new day). Returns the new total."""
+    total = get_bonus_minutes(store, today_str) + minutes
+    store.set_setting("daily_bonus_minutes", str(total))
+    store.set_setting("daily_bonus_date", today_str)
+    return total
+
+
 def resolve_setting(base_key: str, store, tz_name: str = "", default: str = "") -> str:
     """Resolve a setting with per-day override support.
 
