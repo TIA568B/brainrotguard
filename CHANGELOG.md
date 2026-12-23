@@ -2,7 +2,7 @@
 ## Unreleased
 
 **Added**
-- Toddler view: a Search button in the top bar opens emoji tiles (dog, baby, cat, bus, car, nature, nursery, school, park). A tile lists the approved videos whose title or channel name matches. Read-only: nothing is requested, logged or fetched from YouTube.
+- Toddler view: a Search button in the top bar opens emoji tiles (dog, baby, cat, bus, car, nature, nursery, school, park, pig, bed, doctor). A tile lists the approved videos whose title or channel name matches. Read-only: nothing is requested, logged or fetched from YouTube.
 
 ## v1.33.0 - 2026-09-29
 
