@@ -8,6 +8,12 @@ from data.video_store import VideoStore
 from data.child_store import ChildStore
 
 
+@pytest.fixture(autouse=True)
+def _bedtime_off_by_default(monkeypatch):
+    """Bedtime mode depends on the clock; tests that want it set the setting and freeze the clock."""
+    monkeypatch.setattr("data.bedtime.DEFAULT_BEDTIME", "off")
+
+
 @pytest.fixture
 def video_store(tmp_path):
     """VideoStore backed by a temp-dir SQLite file (not :memory: due to Path.mkdir in __init__)."""
