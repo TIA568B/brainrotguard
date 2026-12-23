@@ -551,12 +551,13 @@ def _titled(store, rows, status="approved"):
         store.update_status(vid, status, profile_id="kid")
 
 
-def test_search_terms_are_the_nine_in_order():
+def test_search_terms_are_the_twelve_in_order():
     from web.search_terms import SEARCH_TERMS, term_by_id
     assert [(t.id, t.emoji) for t in SEARCH_TERMS] == [
         ("dog", "🐶"), ("baby", "👶"), ("cat", "🐱"), ("bus", "🚌"), ("car", "🚗"),
-        ("nature", "🌳"), ("nursery", "🧸"), ("school", "🏫"), ("park", "🛝")]
-    assert len({t.id for t in SEARCH_TERMS}) == 9
+        ("nature", "🌳"), ("nursery", "🧸"), ("school", "🏫"), ("park", "🛝"),
+        ("pig", "🐷"), ("bed", "🛏️"), ("doctor", "🩺")]
+    assert len({t.id for t in SEARCH_TERMS}) == 12
     assert term_by_id("dog").label == "Dog" and term_by_id("nope") is None
 
 
@@ -575,6 +576,12 @@ def test_search_terms_are_the_nine_in_order():
     ("bus", {"title": "The business trip"}, False),
     ("car", {"title": "A scary story"}, False),
     ("cat", {"title": "Category five"}, False),
+    ("pig", {"title": "Peppa Pig at the beach"}, True),
+    ("pig", {"title": "Three little piglets"}, True),
+    ("bed", {"title": "Bedtime songs"}, True),
+    ("bed", {"title": "Bedroom tour"}, False),
+    ("doctor", {"title": "Going to the doctors"}, True),
+    ("doctor", {"title": "Hos legen", "channel_name": ""}, False),
 ])
 def test_search_match_rules(term, video, hit):
     from web.search_terms import matches, term_by_id
@@ -586,10 +593,11 @@ def test_search_terms_are_listed_in_order_and_translated(store):
     d = c.get("/toddler/search").json()
     assert [(t["id"], t["emoji"], t["label"]) for t in d["terms"]][:3] == [
         ("dog", "🐶", "Dog"), ("baby", "👶", "Baby"), ("cat", "🐱", "Cat")]
-    assert len(d["terms"]) == 9
+    assert len(d["terms"]) == 12
     c.app.state.locale = "nb"
     assert [t["label"] for t in c.get("/toddler/search").json()["terms"]] == [
-        "Hund", "Baby", "Katt", "Buss", "Bil", "Natur", "Barnehage", "Skole", "Park"]
+        "Hund", "Baby", "Katt", "Buss", "Bil", "Natur", "Barnehage", "Skole", "Park",
+        "Gris", "Seng", "Lege"]
 
 
 def test_search_endpoints_need_a_toddler_profile_and_a_known_term(store):
