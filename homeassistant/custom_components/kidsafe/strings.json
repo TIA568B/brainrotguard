@@ -1,0 +1,84 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to KidSafe Watch",
+        "description": "Enter the address of your KidSafe server and the Home Assistant token. The token is the file you made with the Docker secret (see the README).",
+        "data": {
+          "url": "Server address",
+          "token": "Token",
+          "verify_ssl": "Verify the TLS certificate"
+        },
+        "data_description": {
+          "url": "For example https://kidsafe.your-tailnet.ts.net or http://192.168.1.20:8080"
+        }
+      },
+      "reauth_confirm": {
+        "title": "The KidSafe token was refused",
+        "description": "Enter the new token for {url}.",
+        "data": {
+          "token": "Token"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "The address must start with http:// or https://.",
+      "invalid_auth": "The server refused this token.",
+      "cannot_connect": "Cannot reach the server at this address.",
+      "api_disabled": "The server answers, but its Home Assistant API is off. Set the token file on the server and restart it."
+    },
+    "abort": {
+      "already_configured": "This server is already set up.",
+      "reauth_successful": "The new token works."
+    }
+  },
+  "services": {
+    "set_timer": {
+      "name": "Set sleep timer",
+      "description": "Stop all videos after this many minutes, and keep them stopped until midnight. Same as /timer in chat.",
+      "fields": {
+        "minutes": {"name": "Minutes", "description": "1 to 1440."}
+      }
+    },
+    "cancel_timer": {
+      "name": "Cancel sleep timer",
+      "description": "Same as /timer off in chat."
+    },
+    "kill": {
+      "name": "Close the app",
+      "description": "Close KidSafe for every child. Same as /kill in chat.",
+      "fields": {
+        "minutes": {"name": "Minutes", "description": "1 to 1440. Default 30."}
+      }
+    },
+    "add_bonus_minutes": {
+      "name": "Add bonus minutes",
+      "description": "Give this child extra watch time for today only. Same as /time add in chat.",
+      "fields": {
+        "minutes": {"name": "Minutes", "description": "1 to 480."}
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "session_length": {"name": "Session length"},
+      "watched_today": {"name": "Watched today"},
+      "time_left": {"name": "Time left"},
+      "edu_time_left": {"name": "Learning time left"},
+      "fun_time_left": {"name": "Fun time left"},
+      "timer_ends": {"name": "Sleep timer ends"},
+      "pending_requests": {"name": "Requests waiting"}
+    },
+    "binary_sensor": {
+      "bedtime_mode": {"name": "Bedtime mode"},
+      "app_closed": {"name": "App closed"}
+    },
+    "button": {
+      "random_video": {"name": "Random video"},
+      "cancel_timer": {"name": "Cancel sleep timer"}
+    },
+    "switch": {
+      "app_closed": {"name": "App closed"}
+    }
+  }
+}

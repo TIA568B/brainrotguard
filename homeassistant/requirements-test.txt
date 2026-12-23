@@ -1,0 +1,3 @@
+# Test-only packages for the Home Assistant integration. Not part of the KidSafe app or its image.
+# Needs the Python version the current Home Assistant needs (3.13 or newer).
+pytest-homeassistant-custom-component
