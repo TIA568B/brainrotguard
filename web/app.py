@@ -21,6 +21,7 @@ from web.routers.search import router as search_router
 from web.routers.watch import router as watch_router
 from web.routers.toddler import router as toddler_router
 from web.routers.player_sync import router as player_sync_router
+from web.routers.ha_api import router as ha_api_router
 
 app = FastAPI(title=app_name("en"))
 app.state.limiter = limiter
@@ -40,6 +41,7 @@ app.include_router(search_router)
 app.include_router(watch_router)
 app.include_router(toddler_router)
 app.include_router(player_sync_router)
+app.include_router(ha_api_router)
 
 
 @app.exception_handler(RateLimitExceeded)
