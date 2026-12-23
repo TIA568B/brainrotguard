@@ -60,6 +60,7 @@ class WebConfig:
     session_secret: str = ""  # auto-generated if not set
     base_url: str = ""  # e.g. http://10.0.0.1:8080 — used for links in chat messages
     embed_host: str = ""  # origin the player iframe is loaded from
+    ha_token: str = ""  # Home Assistant API token; empty = the /api/ha/ API is off
 
     # youtube-nocookie keeps www.youtube.com out of the DNS allowlist entirely, but
     # it also drops the signed-in YouTube session that suppresses the bot check.
@@ -76,6 +77,28 @@ class WebConfig:
             self.embed_host = os.environ.get("BRG_EMBED_HOST", "")
         if self.embed_host not in self.EMBED_HOSTS:
             self.embed_host = self.EMBED_HOSTS[0]
+        self.ha_token = self._load_ha_token()
+
+    HA_TOKEN_MIN_LEN = 32
+
+    def _load_ha_token(self) -> str:
+        """Token from the file in BRG_HA_TOKEN_FILE (a Docker secret), else BRG_HA_TOKEN (development)."""
+        token = (self.ha_token or "").strip()
+        path = os.environ.get("BRG_HA_TOKEN_FILE", "")
+        if path:
+            try:
+                token = Path(path).read_text(encoding="utf-8").strip()
+            except OSError as e:
+                logger.warning("BRG_HA_TOKEN_FILE could not be read (%s): the Home Assistant API stays off",
+                               type(e).__name__)
+                return ""
+        elif not token:
+            token = os.environ.get("BRG_HA_TOKEN", "").strip()
+        if token and len(token) < self.HA_TOKEN_MIN_LEN:
+            logger.warning("The Home Assistant token is shorter than %d characters: the API stays off",
+                           self.HA_TOKEN_MIN_LEN)
+            return ""
+        return token
 
 
 @dataclass

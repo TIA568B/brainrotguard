@@ -1,0 +1,42 @@
+set_timer:
+  fields:
+    minutes:
+      required: true
+      example: 30
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+          mode: box
+
+cancel_timer:
+
+kill:
+  fields:
+    minutes:
+      required: false
+      default: 30
+      example: 30
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+          mode: box
+
+add_bonus_minutes:
+  target:
+    entity:
+      integration: kidsafe
+      domain: media_player
+  fields:
+    minutes:
+      required: true
+      example: 15
+      selector:
+        number:
+          min: 1
+          max: 480
+          unit_of_measurement: min
+          mode: box

@@ -15,6 +15,10 @@ services:
       - BRG_FORWARDED_ALLOW_IPS=172.30.0.1
       - BRG_GATE_LEVEL=${BRG_GATE_LEVEL:-}
       - BRG_TODDLER_PROFILES=${BRG_TODDLER_PROFILES:-}
+      # - BRG_HA_TOKEN_FILE=/run/secrets/ha_token
+    # Home Assistant API (optional, off by default): put a random token of 32+ characters in
+    # ./secrets/ha_token (chmod 600), then uncomment the ha_token lines. See docs/home-assistant.md.
+    # secrets: [ha_token]
     user: "999:999"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -23,6 +27,10 @@ services:
       - brg_db:/app/db
     networks:
       - brainrotguard
+
+# secrets:
+#   ha_token:
+#     file: ./secrets/ha_token
 
 volumes:
   brg_db:

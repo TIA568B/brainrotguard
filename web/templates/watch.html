@@ -62,6 +62,7 @@
     </div>
 </div>
 
+<script src="/static/player-sync.js?v={{ sync_v }}"></script>
 <script nonce="{{ csp_nonce() }}">
 var tag = document.createElement('script');
 tag.src = "/api/yt-iframe-api.js";
@@ -274,6 +275,20 @@ function onYouTubeIframeAPIReady() {
             'onStateChange': onPlayerStateChange
         }
     });
+    // Player link to Home Assistant: report this player's state, obey pause, play and skip.
+    if (window.BRGSync) BRGSync.start({
+        getState: function () {
+            var st = -1, pos = 0, dur = 0;
+            try { st = player.getPlayerState(); pos = player.getCurrentTime() || 0; dur = player.getDuration() || 0; } catch (e) {}
+            return {videoId: videoId, position: Math.floor(pos), duration: Math.floor(dur),
+                    state: (st === 1 || st === 3) ? 'playing' : st === 0 ? 'ended' : 'paused'};
+        },
+        onCommand: function (c) {
+            if (c.type === 'pause') { try { player.pauseVideo(); } catch (e) {} }
+            else if (c.type === 'play') { try { player.playVideo(); } catch (e) {} }
+            else if (c.type === 'skip' && /^[A-Za-z0-9_-]{11}$/.test(c.video_id || '')) window.location.href = '/watch/' + c.video_id;
+        }
+    });
 }
 
 function getCurrentPlaybackSeconds() {
@@ -289,6 +304,7 @@ function getCurrentPlaybackSeconds() {
 var endCheckInterval = null;
 
 function onPlayerStateChange(event) {
+    if (window.BRGSync) BRGSync.nudge();
     if (event.data === YT.PlayerState.PLAYING) {
         isPlaying = true;
         exitFlushSent = false;

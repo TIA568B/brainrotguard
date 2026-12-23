@@ -18,6 +18,7 @@ TIMER_UNTIL = "stop_timer_until"
 PAUSED_UNTIL = "paused_until"
 
 MAX_DURATION_SEC = 24 * 3600
+KILL_DEFAULT_SEC = 30 * 60      # /kill with no time, and the same default from Home Assistant
 
 _DURATION_RE = re.compile(r"^(?:(\d+)h)?(?:(\d+)m(?:in)?)?(?:(\d+)s)?$")
 

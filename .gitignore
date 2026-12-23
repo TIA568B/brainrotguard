@@ -25,3 +25,5 @@ prod/signal-link.png
 prod/requests/
 prod/logs/
 prod/.update.lock
+prod/secrets/
+/secrets/

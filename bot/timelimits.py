@@ -8,7 +8,7 @@ from bot.helpers import _md, _answer_bg, _edit_msg, MD
 from data.child_store import ChildStore
 from utils import (
     get_today_str, get_day_utc_bounds, get_weekday, parse_time_input,
-    is_within_schedule, resolve_setting, get_bonus_minutes,
+    is_within_schedule, resolve_setting, get_bonus_minutes, add_bonus_minutes,
     DAY_NAMES, DAY_GROUPS,
 )
 
@@ -756,14 +756,7 @@ class TimeLimitMixin:
             await update.effective_message.reply_text(self.tr("Bonus must be 480 minutes (8 hours) or less."))
             return
         today = get_today_str(self._get_tz())
-        bonus_date = s.get_setting("daily_bonus_date", "")
-        if bonus_date == today:
-            existing = int(s.get_setting("daily_bonus_minutes", "0") or "0")
-        else:
-            existing = 0
-        new_bonus = existing + add_min
-        s.set_setting("daily_bonus_minutes", str(new_bonus))
-        s.set_setting("daily_bonus_date", today)
+        new_bonus = add_bonus_minutes(s, add_min, today)
         await update.effective_message.reply_text(
             self.tr("Added {added} bonus minutes for today ({total} total). Expires at midnight.",
                     added=add_min, total=new_bonus)

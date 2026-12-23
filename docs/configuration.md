@@ -72,6 +72,10 @@ For contributors adding another language, see the locale guide in [`i18n/locales
 
 Any other value falls back to the nocookie default. This setting requires v1.32.0 or later — earlier images don't have the `embed_host` field and will reject it with a `TypeError` if set in `config.yaml`.
 
+### Home Assistant API
+
+`web.ha_token` is not a `config.yaml` key. The token comes from the file named in `BRG_HA_TOKEN_FILE` (a Docker secret, for example `/run/secrets/ha_token`), or from `BRG_HA_TOKEN` for development only. With no token, or one shorter than 32 characters, `/api/ha/` answers 404. See [home-assistant.md](home-assistant.md).
+
 ### Category Time Limits
 
 Category limits are managed via bot commands, not config files. They're stored in the SQLite database:

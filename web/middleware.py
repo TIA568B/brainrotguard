@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 # A locked toddler session may only reach these. Everything else (the normal /watch page included)
 # goes to the parent gate. /toddler/ covers the toddler player and its endpoints.
-_TODDLER_ALLOWED = ("/toddler/", "/static/", "/api/watch-heartbeat", "/api/status/",
+_TODDLER_ALLOWED = ("/toddler/", "/static/", "/api/watch-heartbeat", "/api/player/sync", "/api/status/",
                     "/api/yt-iframe-api.js", "/api/yt-widget-api.js")
 
 # API paths safe to access without PIN auth
@@ -115,6 +115,10 @@ class PinAuthMiddleware(BaseHTTPMiddleware):
         }, status_code=503, headers={"Retry-After": retry})
 
     async def dispatch(self, request: Request, call_next) -> Response:
+        if request.url.path.startswith("/api/ha/"):
+            # Home Assistant has its own bearer token (web/ha_auth.py): no profile session, no PIN,
+            # and it must work while /kill is on so HA can read the state and turn the app back on.
+            return await call_next(request)
         paused = self._pause_block(request)
         if paused:
             return paused

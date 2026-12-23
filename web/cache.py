@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 import httpx
 
 from data.child_store import ChildStore
+from data.player_state import PlayerRegistry
 from web.helpers import annotate_categories
 
 logger = logging.getLogger(__name__)
@@ -93,6 +94,8 @@ def init_app_state(state):
     # Heartbeat dedup
     state.last_heartbeat = {}
     state.heartbeat_last_cleanup = 0.0
+    # What each open player is doing (Home Assistant link), in memory only
+    state.players = PlayerRegistry()
 
 
 # ---------------------------------------------------------------------------

@@ -87,6 +87,7 @@
     <div class="tp-timesup" role="img" aria-label="{{ t('Sleep') }}">&#x1F634;</div>
 </div>
 <script type="application/json" id="tp-config" nonce="{{ csp_nonce() }}">{{ dict(player_config, embedHost=embed_host) | tojson }}</script>
+<script src="/static/player-sync.js?v={{ sync_v }}" defer></script>
 <script src="/static/toddler-player.js?v={{ toddler_v }}" defer></script>
 {% endif %}
 {% endblock %}
