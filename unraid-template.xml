@@ -77,6 +77,29 @@
         Required="true"
     />
 
+    <!-- Home Assistant API (optional, off by default). Put a random token of 32+ characters in a file,
+         mount the file here, and set BRG_HA_TOKEN_FILE to the same path. See docs/home-assistant.md.
+    <Config
+        Name="Home Assistant token file"
+        Target="/run/secrets/ha_token"
+        Default=""
+        Mode="ro"
+        Description="Optional: a file holding the Home Assistant API token (32+ characters)."
+        Type="Path"
+        Display="advanced"
+        Required="false"
+    />
+    <Config
+        Name="Home Assistant token file path"
+        Target="BRG_HA_TOKEN_FILE"
+        Default="/run/secrets/ha_token"
+        Description="Optional: where the token file is inside the container."
+        Type="Variable"
+        Display="advanced"
+        Required="false"
+    />
+    -->
+
     <!-- Optional Environment Variables -->
     <Config
         Name="PIN Code"

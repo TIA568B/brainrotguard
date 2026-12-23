@@ -18,9 +18,11 @@ services:
       - BRG_NOTIFY_BACKEND=signal
       - BRG_SIGNAL_URL=http://signal-cli:8080
       - BRG_UPDATE_DIR=/app/requests          # /update drops a request here; prod/update_runner.sh on the host runs it
+      - BRG_HA_TOKEN_FILE=/run/secrets/ha_token   # Home Assistant API; the file is prod/secrets/ha_token (see docs/home-assistant.md)
     volumes:
       - kidsafe_prod_db:/app/db
       - ./requests:/app/requests              # create it first: see PROD_RUNBOOK.md, Update from chat
+    secrets: [ha_token]                       # read-only file at /run/secrets/ha_token; never in git, .env or logs
     networks: [prod, signal_internal]
     depends_on: [signal-cli]
 
@@ -43,6 +45,9 @@ services:
       signal_internal:
         aliases: [signal-cli]
       signal_egress: {}
+secrets:
+  ha_token:
+    file: ./secrets/ha_token       # relative to this file; folder 700, file 600 plus read for uid 999; gitignored
 volumes:
   kidsafe_prod_db:
     name: kidsafe-prod-db
