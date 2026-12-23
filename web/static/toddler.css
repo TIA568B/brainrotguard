@@ -49,14 +49,14 @@ body[data-view="channels"] .tbtn-chan, body[data-view="search"] .tbtn-search { v
 
 /* Search: emoji tiles, exactly 12 in view (3x4 portrait, 4x3 landscape); more rows scroll in by row. */
 .tsearch { --cols: 3; --rows: 4; --area-h: calc(100vh - 15vmin - 4 * var(--gap));
-    display: grid; grid-template-columns: repeat(var(--cols), 1fr);
+    grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
     grid-auto-rows: calc((var(--area-h) - (var(--rows) - 1) * var(--gap)) / var(--rows));
     gap: var(--gap); height: var(--area-h); overflow-y: auto;
     scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; }
 @supports (height: 100dvh) { .tsearch { --area-h: calc(100dvh - 15vmin - 4 * var(--gap)); } }
 .tsearch::-webkit-scrollbar { display: none; }
 @media (orientation: landscape) { .tsearch { --cols: 4; --rows: 3; } }
-.tterm { scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; justify-content: center;
+.tterm { scroll-snap-align: start; min-width: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center;
     border-radius: var(--radius); background: var(--card-ring, #222); text-decoration: none; color: #000;
     transition: transform .12s ease-out; }
 .tterm:active { transform: scale(0.95); }
