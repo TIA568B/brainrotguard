@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 # A locked toddler session may only reach these. Everything else (the normal /watch page included)
 # goes to the parent gate. /toddler/ covers the toddler player and its endpoints.
-_TODDLER_ALLOWED = ("/toddler/", "/static/", "/api/watch-heartbeat", "/api/status/",
+_TODDLER_ALLOWED = ("/toddler/", "/static/", "/api/watch-heartbeat", "/api/player/sync", "/api/status/",
                     "/api/yt-iframe-api.js", "/api/yt-widget-api.js")
 
 # API paths safe to access without PIN auth

@@ -37,6 +37,7 @@
     function setState(s) {
         root.setAttribute('data-state', s);
         if (toggle) toggle.setAttribute('aria-label', s === 'playing' ? 'Pause' : s === 'ended' ? 'Play again' : 'Play');
+        if (window.BRGSync) BRGSync.nudge();
     }
     function state() { return root.getAttribute('data-state'); }
     function now() { try { var t = player.getCurrentTime(); return t > 0 ? t : 0; } catch (e) { return 0; } }
@@ -543,6 +544,21 @@
         report(true, true);
     });
     window.addEventListener('pagehide', function () { savePosition(); report(true, true); });
+
+    // Player link to Home Assistant: report this player's state, obey pause, play and skip.
+    if (window.BRGSync) BRGSync.start({
+        getState: function () {
+            var s = state();
+            if (!current || s === 'closed' || s === 'timesup') return {videoId: '', state: 'stopped', position: 0, duration: 0};
+            return {videoId: current, state: s === 'playing' ? 'playing' : s === 'ended' ? 'ended' : 'paused',
+                    position: Math.floor(now()), duration: Math.floor(duration())};
+        },
+        onCommand: function (c) {
+            if (c.type === 'pause') { try { player.pauseVideo(); } catch (e) {} }
+            else if (c.type === 'play') play();
+            else if (c.type === 'skip' && /^[A-Za-z0-9_-]{11}$/.test(c.video_id || '')) open(c.video_id, state() === 'closed');
+        }
+    });
 
     // A /watch link lands on /toddler?v=<id>: open it. There was no tap on this page yet,
     // so the browser may start it muted or wait for a tap on the video.
