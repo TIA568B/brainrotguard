@@ -9,7 +9,7 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.kidsafe.const import POLL_IDLE, POLL_PLAYING
 
-from .conftest import COMMAND_URL, STATE_URL, make_state, serve, setup_entry
+from .conftest import COMMAND_URL, make_state, serve, setup_entry
 
 
 async def test_interval_follows_playing(hass, entry, mock_api):

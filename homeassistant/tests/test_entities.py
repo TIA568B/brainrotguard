@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import aiohttp
 import pytest
+import voluptuous as vol
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -80,7 +81,7 @@ async def test_services(hass, entry, mock_api):
     await hass.services.async_call("kidsafe", "cancel_timer", {}, blocking=True)
     assert mock_api.mock_calls[-1][2] == {"command": "timer_cancel"}
     for bad in (0, 1441):
-        with pytest.raises(Exception):
+        with pytest.raises(vol.Invalid):
             await hass.services.async_call("kidsafe", "set_timer", {"minutes": bad}, blocking=True)
 
 

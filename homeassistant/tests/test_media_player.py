@@ -1,6 +1,7 @@
 """media_player: state mapping, features, attributes, position time, command errors."""
 
 import pytest
+import voluptuous as vol
 from homeassistant.components.media_player import MediaPlayerEntityFeature as F
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.exceptions import HomeAssistantError
@@ -76,7 +77,7 @@ async def test_add_bonus_minutes_service(hass, entry, mock_api):
     await hass.services.async_call("kidsafe", "add_bonus_minutes", {ATTR_ENTITY_ID: ENTITY, "minutes": 15},
                                    blocking=True)
     assert mock_api.mock_calls[-1][2] == {"command": "bonus_minutes", "profile": "kid", "minutes": 15}
-    with pytest.raises(Exception):
+    with pytest.raises(vol.Invalid):
         await hass.services.async_call("kidsafe", "add_bonus_minutes", {ATTR_ENTITY_ID: ENTITY, "minutes": 999},
                                        blocking=True)
 

@@ -10,10 +10,10 @@ from web import gate
 from web.cache import build_catalog, get_profile_cache
 from web.deps import get_child_store
 from web.helpers import (VIDEO_ID_RE, base_ctx, get_category_time_info, get_csrf_token, get_schedule_info,
-                         get_time_limit_info, resolve_setting_web, resolve_video_category, validate_csrf)
+                         get_time_limit_info, resolve_video_category, validate_csrf)
 from web.playback import bedtime_on, playable_videos
 from web.shared import limiter, templates
-from data import bedtime, playback_stop
+from data import playback_stop
 from web.bedtime_terms import is_bedtime_video
 from i18n import normalize_locale, t
 from web.search_terms import SEARCH_TERMS, matches, term_by_id

@@ -3,11 +3,10 @@
 import aiohttp
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.kidsafe.const import CONF_TOKEN, CONF_URL, CONF_VERIFY_SSL, DOMAIN
 
-from .conftest import TOKEN, URL, make_state, serve
+from .conftest import TOKEN, URL, serve
 
 NEW_TOKEN = "another-fake-token-" + "z" * 32
 
