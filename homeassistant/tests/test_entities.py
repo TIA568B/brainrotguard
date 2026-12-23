@@ -113,7 +113,7 @@ async def test_card_is_served_and_loaded_with_a_version(hass, entry, mock_api, c
     (configs,) = card.paths.call_args.args
     assert configs[0].url_path == "/kidsafe/kidsafe-card.js"
     assert configs[0].path.endswith("frontend/kidsafe-card.js")
-    card.add_js.assert_called_once_with(hass, "/kidsafe/kidsafe-card.js?v=0.1.0")
+    card.add_js.assert_called_once_with(hass, "/kidsafe/kidsafe-card.js?v=0.1.1")
 
 
 async def test_removing_the_entry_removes_devices_and_entities(hass, entry, mock_api):
