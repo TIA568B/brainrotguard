@@ -25,6 +25,12 @@ SEARCH_TERMS: tuple[SearchTerm, ...] = (
     SearchTerm("pig", "🐷", "Pig", ("pig", "piglet", "peppa", "gris", "grisen")),
     SearchTerm("bed", "🛏️", "Bed", ("bed", "bedtime", "seng", "leggetid")),
     SearchTerm("doctor", "🩺", "Doctor", ("doctor", "doctors", "nurse", "hospital", "lege", "sykehus")),
+    SearchTerm("monkey", "🐵", "Monkey", ("monkey", "ape", "chimp", "apekatt")),
+    SearchTerm("dentist", "🦷", "Dentist", ("dentist", "teeth", "toothbrush", "tannlege", "tenner")),
+    SearchTerm("potty", "🚽", "Potty", ("potty", "toilet", "potte", "dotrening")),
+    SearchTerm("swimming", "🏊", "Swimming", ("swimming", "swim", "pool", "svømming", "svømme", "basseng")),
+    SearchTerm("splash", "💦", "Splash", ("splash", "puddle", "puddles", "plask", "sølepytt")),
+    SearchTerm("vegan", "🥦", "Vegan", ("vegan", "plant-based", "veggie", "veggies", "vegansk")),
 )
 
 _ID_RE = re.compile(r"[a-z0-9-]+")

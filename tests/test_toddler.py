@@ -556,8 +556,10 @@ def test_search_terms_are_the_twelve_in_order():
     assert [(t.id, t.emoji) for t in SEARCH_TERMS] == [
         ("dog", "🐶"), ("baby", "👶"), ("cat", "🐱"), ("bus", "🚌"), ("car", "🚗"),
         ("nature", "🌳"), ("nursery", "🧸"), ("school", "🏫"), ("park", "🛝"),
-        ("pig", "🐷"), ("bed", "🛏️"), ("doctor", "🩺")]
-    assert len({t.id for t in SEARCH_TERMS}) == 12
+        ("pig", "🐷"), ("bed", "🛏️"), ("doctor", "🩺"),
+        ("monkey", "🐵"), ("dentist", "🦷"), ("potty", "🚽"), ("swimming", "🏊"),
+        ("splash", "💦"), ("vegan", "🥦")]
+    assert len({t.id for t in SEARCH_TERMS}) == 18
     assert term_by_id("dog").label == "Dog" and term_by_id("nope") is None
 
 
@@ -582,6 +584,13 @@ def test_search_terms_are_the_twelve_in_order():
     ("bed", {"title": "Bedroom tour"}, False),
     ("doctor", {"title": "Going to the doctors"}, True),
     ("doctor", {"title": "Hos legen", "channel_name": ""}, False),
+    ("monkey", {"title": "Five little monkeys"}, True),
+    ("dentist", {"title": "Brushing teeth song"}, True),
+    ("potty", {"title": "Potty training song"}, True),
+    ("potty", {"title": "What do we do today"}, False),
+    ("swimming", {"title": "Let's swim in the pool"}, True),
+    ("splash", {"title": "Jumping in puddles"}, True),
+    ("vegan", {"title": "Vegan snacks for kids"}, True),
 ])
 def test_search_match_rules(term, video, hit):
     from web.search_terms import matches, term_by_id
@@ -593,11 +602,11 @@ def test_search_terms_are_listed_in_order_and_translated(store):
     d = c.get("/toddler/search").json()
     assert [(t["id"], t["emoji"], t["label"]) for t in d["terms"]][:3] == [
         ("dog", "🐶", "Dog"), ("baby", "👶", "Baby"), ("cat", "🐱", "Cat")]
-    assert len(d["terms"]) == 12
+    assert len(d["terms"]) == 18
     c.app.state.locale = "nb"
     assert [t["label"] for t in c.get("/toddler/search").json()["terms"]] == [
         "Hund", "Baby", "Katt", "Buss", "Bil", "Natur", "Barnehage", "Skole", "Park",
-        "Gris", "Seng", "Lege"]
+        "Gris", "Seng", "Lege", "Ape", "Tannlege", "Potte", "Svømming", "Plask", "Vegansk"]
 
 
 def test_search_endpoints_need_a_toddler_profile_and_a_known_term(store):
