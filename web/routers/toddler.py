@@ -3,7 +3,7 @@
 import random
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Form, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from web import gate
@@ -13,6 +13,8 @@ from web.helpers import (VIDEO_ID_RE, base_ctx, get_category_time_info, get_csrf
                          get_time_limit_info, resolve_video_category, validate_csrf)
 from web.shared import limiter, templates
 from data import playback_stop
+from i18n import normalize_locale, t
+from web.search_terms import SEARCH_TERMS, matches, term_by_id
 from youtube.extractor import AVATAR_ALLOWED_HOSTS
 
 router = APIRouter()
@@ -202,6 +204,34 @@ async def toddler_channel(request: Request, c: str = ""):
     if asleep:
         return JSONResponse({"sleep": True})
     return JSONResponse({"videos": [_card(v) for v in videos[:MAX_TILES]]})
+
+
+@router.get("/toddler/search")
+async def toddler_search(request: Request):
+    """The emoji tiles for the toddler search screen. Reads nothing from the catalog and writes nothing."""
+    profile = _profile(request)
+    if not profile or not profile.get("toddler_mode"):
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    _, asleep = playable_videos(request.app.state, get_child_store(request))
+    if asleep:
+        return JSONResponse({"sleep": True})
+    locale = normalize_locale(getattr(request.app.state, "locale", "en"))
+    return JSONResponse({"terms": [{"id": s.id, "emoji": s.emoji, "label": t(locale, s.label)}
+                                   for s in SEARCH_TERMS]})
+
+
+@router.get("/toddler/search/videos")
+async def toddler_search_videos(request: Request, term: str = Query("", max_length=32)):
+    """Approved, playable videos matching one fixed term, newest first. Never requests or searches YouTube."""
+    profile = _profile(request)
+    found = term_by_id(term)
+    if not profile or not profile.get("toddler_mode") or not found:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    videos, asleep = playable_videos(request.app.state, get_child_store(request))
+    if asleep:
+        return JSONResponse({"sleep": True})
+    hits = sorted((v for v in videos if matches(found, v)), key=lambda v: v.get("timestamp") or 0, reverse=True)
+    return JSONResponse({"videos": [_card(v) for v in hits[:MAX_TILES]]})
 
 
 def _approved(request: Request, cs) -> list[dict]:
