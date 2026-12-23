@@ -114,6 +114,16 @@ These apply to every child at once.
 | `/kill status` | Show whether the app is closed and until when |
 | `/kill off` | Open it again now |
 
+## Bedtime mode
+
+Admins only. From bedtime until the morning, the toddler view shows only approved videos with a sleepy word in the title (bed, bedtime, sleep, lullaby, goodnight, vuggevise, god natt and so on). The search page shows the chosen tile's videos that also have one of those words. If no video fits, the sleeping face shows.
+
+| Command | What It Does |
+|---------|-------------|
+| `/bedtime` | Show the time now (London time), the bedtime, and whether bedtime mode is on now |
+| `/bedtime 18:30` | Set bedtime (24-hour clock). 18:30 is the default |
+| `/bedtime off` | Turn bedtime mode off |
+
 ## Day Overrides
 
 Override schedule or limits for specific days of the week (e.g. longer screen time on weekends). You can also set these up through `/time setup`.

@@ -235,7 +235,7 @@ class BrainRotGuardBot(SetupMixin, ApprovalMixin, ChannelMixin, TimeLimitMixin, 
         "watch": "_cmd_watch", "time": "_cmd_timelimit", "changelog": "_cmd_changelog",
         "shorts": "_cmd_shorts", "searchmode": "_cmd_searchmode", "autoload": "_cmd_autoload",
         "child": "_cmd_child", "setup": "_cmd_setup", "update": "_cmd_update",
-        "timer": "_cmd_timer", "kill": "_cmd_kill", "top": "_cmd_top",
+        "timer": "_cmd_timer", "kill": "_cmd_kill", "bedtime": "_cmd_bedtime", "top": "_cmd_top",
     }
 
     async def start(self) -> None:

@@ -10,9 +10,10 @@ from web import gate
 from web.cache import build_catalog, get_profile_cache
 from web.deps import get_child_store
 from web.helpers import (VIDEO_ID_RE, base_ctx, get_category_time_info, get_csrf_token, get_schedule_info,
-                         get_time_limit_info, resolve_video_category, validate_csrf)
+                         get_time_limit_info, resolve_setting_web, resolve_video_category, validate_csrf)
 from web.shared import limiter, templates
-from data import playback_stop
+from data import bedtime, playback_stop
+from web.bedtime_terms import is_bedtime_video
 from i18n import normalize_locale, t
 from web.search_terms import SEARCH_TERMS, matches, term_by_id
 from youtube.extractor import AVATAR_ALLOWED_HOSTS
@@ -20,6 +21,15 @@ from youtube.extractor import AVATAR_ALLOWED_HOSTS
 router = APIRouter()
 MAX_TILES = 120      # the home grid scrolls; thumbnails load lazily
 SUGGESTIONS = 4
+
+
+def bedtime_on(state, cs) -> bool:
+    """Is bedtime mode on now (set with /bedtime)? Then only bedtime videos may be shown or played."""
+    wl = state.wl_config
+    if not state.video_store:
+        return False
+    start = resolve_setting_web("schedule_start", "", store=cs, wl_cfg=wl)
+    return bedtime.is_bedtime(state.video_store, start, wl.timezone if wl else "")
 
 
 def playable_videos(state, cs, channel: str = "") -> tuple[list[dict], bool]:
@@ -37,6 +47,10 @@ def playable_videos(state, cs, channel: str = "") -> tuple[list[dict], bool]:
         return [], True
     videos = [v for v in build_catalog(state, channel_filter=channel, profile_id=cs.profile_id)
               if v.get("video_id")]
+    if bedtime_on(state, cs):      # every toddler list, search and play goes through here
+        videos = [v for v in videos if is_bedtime_video(v)]
+        if not videos and not channel:
+            return [], True
     cat_info = get_category_time_info(store=cs, wl_cfg=wl)
     if cat_info:
         spent = {c for c, info in cat_info["categories"].items() if info["exceeded"]}
@@ -236,7 +250,10 @@ async def toddler_search_videos(request: Request, term: str = Query("", max_leng
 
 def _approved(request: Request, cs) -> list[dict]:
     """The profile's approved videos (what the home shows). Nothing else is ever offered."""
-    return [v for v in build_catalog(request.app.state, profile_id=cs.profile_id) if v.get("video_id")]
+    videos = [v for v in build_catalog(request.app.state, profile_id=cs.profile_id) if v.get("video_id")]
+    if bedtime_on(request.app.state, cs):
+        videos = [v for v in videos if is_bedtime_video(v)]
+    return videos
 
 
 def _playable(request: Request, video_id: str):

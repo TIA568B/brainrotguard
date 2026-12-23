@@ -3,6 +3,8 @@
 import time
 
 from bot.ui import Context, Update
+from data import bedtime as bt
+from utils import resolve_setting
 from data import playback_stop as ps
 
 KILL_DEFAULT_SEC = 30 * 60
@@ -67,3 +69,33 @@ class StopsMixin:
         until = ps.set_pause(store, seconds)
         await reply(f"The app is closed for every child for {ps.format_duration(seconds)}, until {ps.clock(until, tz)}. "
                     "Anything playing stops within a few seconds.\nOpen it again: /kill off")
+
+    async def _cmd_bedtime(self, update: Update, context: Context) -> None:
+        if not await self._require_admin(update):
+            return
+        reply = update.effective_message.reply_text
+        store, tz = self.video_store, self._stops_tz()
+        arg = " ".join(context.args or []).strip().lower()
+        if arg in ("off", "cancel", "disable"):
+            bt.set_bedtime(store, bt.OFF)
+            await reply("Bedtime mode is off. Watch shows every video all day.\nTurn it on: /bedtime 18:30")
+            return
+        if arg:
+            value = bt.parse_hhmm(arg)
+            if not value:
+                await reply("Use a 24-hour time like /bedtime 18:30, or /bedtime off.")
+                return
+            bt.set_bedtime(store, value)
+        now = time.time()
+        time_now = ps.clock(now, tz)
+        zone = "London time" if tz == "Europe/London" else (tz or "UTC")
+        setting = bt.get_bedtime(store)
+        if not setting:
+            await reply(f"Bedtime mode is off. It is {time_now} now ({zone}).\nTurn it on: /bedtime 18:30")
+            return
+        morning = resolve_setting("schedule_start", store, tz_name=tz)
+        on = bt.is_bedtime(store, morning, tz)
+        state = ("On now: Watch shows only sleepy videos (bed, sleep, lullaby and so on)." if on
+                 else "Not on now: Watch shows every approved video.")
+        await reply(f"Bedtime is {setting} ({zone}). It is {time_now} now.\n{state}\n"
+                    f"Change it: /bedtime HH:MM. Turn it off: /bedtime off")

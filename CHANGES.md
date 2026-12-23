@@ -1,3 +1,17 @@
+# Bedtime mode (branch `feat/bedtime-mode`)
+
+| Change | Where |
+|---|---|
+| `/bedtime`, `/bedtime HH:MM`, `/bedtime off` (admin only, Signal and Telegram, same handler path as `/timer`). Stored in the global `bedtime` setting; unset means 18:30. Replies show the time in London time. Listed in `/help` and `docs/bot-commands.md` (there is no `docs/telegram-commands.md`). | `bot/stops.py`, `bot/core.py`, `bot/commands.py`, `data/bedtime.py` |
+| In bedtime mode every toddler list shows only approved videos whose title or description holds a bedtime word: home, shuffle, channels, channel videos, search, the play endpoint and its suggestions. It is enforced in `playable_videos()` and `_approved()`, not in JS. No match: the existing sleeping face. Search = the tile's matches AND the bedtime words. | `web/routers/toddler.py`, `web/bedtime_terms.py` |
+| Tests set the default bedtime to off (autouse fixture), so they do not depend on the time of day. | `tests/conftest.py`, `tests/test_bedtime.py` |
+
+Assumptions:
+- Window: from bedtime, across midnight, to the morning start. The morning start is today's `schedule_start` (or its per-day override); with none set it is 06:00. The existing schedule is untouched: outside `schedule_start`..`schedule_end` the app still shows the sleeping face. Bedtime mode narrows what plays inside the open hours, so with `schedule_end` before bedtime it never shows.
+- The catalogue stores no descriptions, so the list was chosen from titles only. The matcher also checks a `description` field when a video has one. Whole word or phrase, case-insensitive, optional s/es.
+- Titles of the 152 approved videos had 4 hits: bedtime 3, bed 1, sleep 1 (one video can hold several). Dropped as false hits: night (Bonfire Night, Game Night), calm, moon, twinkle. Words with no hit today (sleepy, lullaby, goodnight, nap, vuggevise, god natt and others) stay, so new channels work.
+- Not covered: a video with no sleepy word is hidden at bedtime even if it is calm. A video already open keeps playing until the player asks for the next one.
+
 # Rebrand: KidSafe is now Watch (branch `claude/stoic-fermat-ofher5`)
 
 | Change | Where |
