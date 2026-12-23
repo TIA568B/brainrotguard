@@ -114,6 +114,8 @@ These apply to every child at once.
 | `/kill status` | Show whether the app is closed and until when |
 | `/kill off` | Open it again now |
 
+Home Assistant can do the same from a dashboard: its timer, close-the-app and bonus-minutes controls write the same settings as `/timer`, `/kill` and `/time add`. See [home-assistant.md](home-assistant.md).
+
 ## Bedtime mode
 
 Admins only. From bedtime until the morning, the toddler view shows only approved videos with a sleepy word in the title (bed, bedtime, sleep, lullaby, goodnight, vuggevise, god natt and so on). The search page shows the chosen tile's videos that also have one of those words. If no video fits, the sleeping face shows.
