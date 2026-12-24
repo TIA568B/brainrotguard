@@ -1,87 +1,91 @@
-> **Out of date:** this fork no longer supports Telegram. Approvals come from ApprovalBot on Signal; set it up with the Signal section of [PROD_RUNBOOK.md](../PROD_RUNBOOK.md). The Docker and device lockdown steps below still apply.
-
 # Setup Guide
 
-Full walkthrough for getting Watch running. If you already know your way around Docker and Telegram bots, the [Quick Start in the README](../README.md#quick-start) may be all you need.
+Full walkthrough for getting Watch running. If you know Docker already, the [Quick Start in the README](../README.md#quick-start) may be all you need.
+
+Watch is a fork of [BrainRotGuard](https://github.com/GHJJ123/brainrotguard) by GHJJ123.
 
 ## Contents
-- [Step 1: Create a Telegram Bot](#step-1-create-a-telegram-bot)
-- [Step 2: Get Your Chat ID](#step-2-get-your-chat-id)
-- [Step 3: Install Watch](#step-3-install-watch)
-- [Step 4: Start It Up](#step-4-start-it-up)
+- [Step 1: Install Watch](#step-1-install-watch)
+- [Step 2: Set up approvals](#step-2-set-up-approvals)
+- [Step 3: Start it up](#step-3-start-it-up)
+- [Step 4: Make the child profile](#step-4-make-the-child-profile)
 - [Step 5: Lock Down the Kid's Device](#step-5-lock-down-the-kids-device)
 - [Using the Pre-Built Docker Image](#using-the-pre-built-docker-image)
 - [Installing on Unraid](#installing-on-unraid)
 - [Running Without Docker](#running-without-docker)
+- [Optional extras](#optional-extras)
 
-## Step 1: Create a Telegram Bot
-
-1. Open Telegram and search for **@BotFather**
-2. Send `/newbot`
-3. Choose a name (e.g., "Watch") and a username (e.g., "mybrainrotguard_bot")
-4. BotFather gives you a **token** — it looks like `123456789:ABCdefGhIjKlMnOpQrStUvWxYz`. Copy it, you'll need it in Step 3.
-
-## Step 2: Get Your Chat ID
-
-1. Open a new chat with your bot — search for `@yourbotname_bot` in Telegram, or go to `https://t.me/yourbotname_bot` in your browser. Press **Start**, then send any message (e.g., "hello")
-2. Open this URL in your browser (replace `YOUR_TOKEN` with the token from Step 1):
-   ```
-   https://api.telegram.org/botYOUR_TOKEN/getUpdates
-   ```
-3. Look for `"chat":{"id":123456789}` in the response — that number is your **chat ID**
-
-## Step 3: Install Watch
+## Step 1: Install Watch
 
 ```bash
-# Download the project
-git clone https://github.com/TIA568B/brainrotguard.git
-cd brainrotguard
-
-# Create your secrets file
+git clone https://github.com/TIA568B/brainrotguard.git watch
+cd watch
 cp .env.example .env
-# Create your config file
 cp config.example.yaml config.yaml
 ```
 
-Edit the `.env` file and fill in your values:
-```
-BRG_BOT_TOKEN=123456789:ABCdefGhIjKlMnOpQrStUvWxYz
-BRG_ADMIN_CHAT_ID=987654321
-BRG_PIN=1234
-BRG_BASE_URL=http://192.168.1.100:8080
-```
-You can optionally edit the defaults in the config.yaml.
+Edit `.env`:
 
 | Setting | What to put | Required? |
 |---------|------------|-----------|
-| `BRG_BOT_TOKEN` | The token from Step 1 | Yes |
-| `BRG_ADMIN_CHAT_ID` | The chat ID from Step 2 | Yes |
-| `BRG_PIN` | A PIN code kids enter to use the web UI. Leave empty to skip. | No |
-| `BRG_BASE_URL` | Your server's LAN address (e.g. `http://192.168.1.100:8080`). Enables clickable links in Telegram bot messages. Use an IP address, not a hostname. | No |
+| `BRG_PIN` | A PIN the child enters to use the web UI. Leave empty to skip. | No |
+| `BRG_BASE_URL` | Your server's LAN address, for example `http://192.168.1.100:8080`. Used for links in chat messages. | No |
+| `BRG_TIMEZONE` | Your time zone, for example `Europe/London`. Default `America/New_York`. Schedules, limits and bedtime use it. | Yes, in practice |
+| `BRG_SIGNAL_*`, `BRG_NOTIFY_BACKEND` | Approvals. See Step 2. | For approvals |
 
-## Step 4: Start It Up
+All settings are in the [Configuration Reference](configuration.md).
+
+## Step 2: Set up approvals
+
+Approvals come from **ApprovalBot** on Signal. Telegram support was removed from this fork. If you set `BRG_NOTIFY_BACKEND=none`, or no Signal account, Watch runs but sends no requests.
+
+What you need:
+- A phone number that can get an SMS or a call, for the bot's own Signal account. A separate number keeps your own account out of it.
+- The signal-cli service. It is in `prod/docker-compose.prod.yml`, next to the app, on a private network.
+
+The steps, in order:
+
+1. Run `prod/signal_register.sh register <bot-number>`. Solve the captcha when asked.
+2. Run `prod/signal_register.sh verify <bot-number> <admin1>,<admin2>`. Type the SMS code. This saves `BRG_SIGNAL_ACCOUNT` and `BRG_SIGNAL_ADMIN` in `prod/.env`.
+3. Run `prod/signal_make_group.sh <admin1> <admin2>`. This makes the approvals group and saves `BRG_SIGNAL_GROUP_ID`.
+4. On each phone, accept the group invite and send `/help`.
+
+Admins can be phone numbers (E.164, such as `+44...`) or Signal UUIDs, for people who hide their number. Only listed admins can approve or run commands. Full detail, including linking your own account instead: the Signal section of [PROD_RUNBOOK.md](../PROD_RUNBOOK.md#signal-approvals-and-admin-branch-kidsafe-signal).
+
+## Step 3: Start it up
+
+For a plain install:
 
 ```bash
 docker compose up -d
 ```
 
-That's it. Open `http://<your-server-ip>:8080` on the kid's tablet.
+For the full stack with signal-cli, use the prod files (`prod/update.sh` builds, scans and starts them). See [PROD_RUNBOOK.md](../PROD_RUNBOOK.md).
 
-To check that it's running:
+Open `http://<your-server-ip>:8080` on the kid's tablet.
+
 ```bash
-docker compose logs -f
+docker compose logs -f      # watch the log
+docker compose down         # stop
+git pull && docker compose up -d --build   # update by hand
 ```
 
-To stop it:
-```bash
-docker compose down
-```
+You can also send `/update` in the approvals group. See [PROD_RUNBOOK.md](../PROD_RUNBOOK.md#update-from-chat-update).
 
-To update to a new version:
-```bash
-git pull
-docker compose up -d --build
-```
+## Step 4: Make the child profile
+
+In the approvals group, send `/setup`. It walks you through profiles, time limits, channels and Shorts.
+
+For a child who cannot read yet:
+
+| Command | What it does |
+|---------|-------------|
+| `/child add <name>` | Make the profile |
+| `/child toddler <name> on` | Turn on the toddler view: picture cards, one player, no typing |
+| `/child gate <name> <1-5>` | Set how hard the parent-gate puzzle is |
+| `/bedtime 18:30` | Bedtime mode starts at this time (the default is 18:30) |
+
+On the tablet, open the web address, then **Add to Home Screen**. Watch opens full screen, and shows a picture-only screen when offline.
 
 ## Step 5: Lock Down the Kid's Device
 
@@ -98,7 +102,7 @@ Without this step, your kid can just open youtube.com in a browser or use the Yo
 
 1. **Install Watch as a PWA**: Open Safari, go to `http://<your-server-ip>:8080`, tap **Share** > **Add to Home Screen**.
 2. **Enable Screen Time**: Go to **Settings** > **Screen Time** > **Content & Privacy Restrictions** > **Content Restrictions** > **Web Content**.
-3. **Limit websites**: Choose **Allowed Websites Only** and add your Watch URL (e.g., `http://10.71.1.27:8080`). This blocks all other web browsing while keeping the PWA functional.
+3. **Limit websites**: Choose **Allowed Websites Only** and add your Watch URL (for example `http://192.168.1.100:8080`). This blocks all other web browsing while keeping the PWA functional.
 
 ### DNS blocking (optional second layer)
 
@@ -139,7 +143,7 @@ curl -O https://raw.githubusercontent.com/TIA568B/brainrotguard/main/docker-comp
 # Set up your config
 cp config.example.yaml config.yaml
 cp .env.example .env
-# Edit .env with your bot token and chat ID
+# Edit .env: PIN, base URL, time zone, Signal settings
 
 # Start it
 docker compose -f docker-compose.example.yml up -d
@@ -153,6 +157,8 @@ docker compose -f docker-compose.example.yml up -d
 
 ## Installing on Unraid
 
+> The template file still lists two Telegram fields. They are ignored: leave them empty and add the Signal variables as a normal Variable.
+
 ### Option A: Template File
 
 Download the template XML to your Unraid flash drive, then use it from the Add Container dropdown:
@@ -164,7 +170,7 @@ Download the template XML to your Unraid flash drive, then use it from the Add C
    ```
 2. Go to **Docker** > **Add Container**
 3. In the **Template** dropdown, select **Watch**
-4. Fill in your **Telegram Bot Token** and **Admin Chat ID**
+4. Fill in the Signal variables from [Step 2](#step-2-set-up-approvals) and your time zone
 5. Click **Apply**
 
 ### Option B: Manual Install
@@ -207,10 +213,10 @@ If you prefer to set up each field yourself:
 
    | Name | Key | Value | Required |
    |------|-----|-------|----------|
-   | Telegram Bot Token | `BRG_BOT_TOKEN` | Your token from [@BotFather](https://core.telegram.org/bots#how-do-i-create-a-bot) | Yes |
-   | Telegram Admin Chat ID | `BRG_ADMIN_CHAT_ID` | Your numeric chat ID ([how to find it](#step-2-get-your-chat-id)) | Yes |
+   | Signal account | `BRG_SIGNAL_ACCOUNT` | The bot's number. Needs a signal-cli service next to the container. | For approvals |
+   | Signal admins | `BRG_SIGNAL_ADMIN` | Numbers or Signal UUIDs, comma separated | For approvals |
    | PIN Code | `BRG_PIN` | PIN to protect the web UI (leave empty to skip) | No |
-   | Base URL | `BRG_BASE_URL` | LAN address for Telegram links (e.g. `http://192.168.1.50:8080`) | No |
+   | Base URL | `BRG_BASE_URL` | LAN address for links in chat messages (e.g. `http://192.168.1.50:8080`) | No |
    | Daily Watch Limit | `BRG_DAILY_LIMIT_MINUTES` | Minutes per day, 0 = unlimited (default: 120) | No |
    | Timezone | `BRG_TIMEZONE` | e.g. `America/New_York`, `Europe/London` | No |
 
@@ -225,3 +231,12 @@ When a new image is pushed, Unraid shows an update notification in the Docker ta
 ## Running Without Docker
 
 See [Running Without Docker](running-without-docker.md) for a plain Python setup.
+
+## Optional extras
+
+| Extra | Where |
+|-------|-------|
+| Home Assistant card and sensors | [home-assistant.md](home-assistant.md) |
+| Backups, rollback, `/update`, scheduled jobs | [PROD_RUNBOOK.md](../PROD_RUNBOOK.md) |
+| Security scans (SCA, SAST, DAST) and upstream sync | [Security tooling in the README](../README.md#security-tooling) |
+| Problems | [troubleshooting.md](troubleshooting.md) |

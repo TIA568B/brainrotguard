@@ -1,5 +1,7 @@
 # Home Assistant
 
+Watch is a fork of [BrainRotGuard](https://github.com/GHJJ123/brainrotguard) by GHJJ123. The Home Assistant link is part of Watch, not of the original.
+
 See what a child is watching from Home Assistant (HA), and send a few commands: pause or play, a random video, a sleep timer, close the app (`/kill`).
 
 **LAN or tailnet only.** The API is protected by a token, but it is not built for the open internet. Reach it over your home network or Tailscale. Do not publish it.
@@ -117,7 +119,7 @@ Needs HA 2024.6 or newer.
 
 The first button adds the repository to HACS. The second starts the setup after you downloaded it.
 
-**With HACS** (once the repository is published): HACS, three dots, **Custom repositories**, add `https://github.com/TIA568B/hawatch` as type **Integration**, download **Watch**, restart HA.
+**With HACS** (the repository is public, release v0.2.0 or newer): HACS, three dots, **Custom repositories**, add `https://github.com/TIA568B/hawatch` as type **Integration**, download **Watch**, restart HA.
 
 **By hand:** copy `homeassistant/custom_components/watch/` from this repository into `<HA config>/custom_components/watch/`, then restart HA.
 
@@ -166,6 +168,49 @@ If the card does not appear after an update, reload the browser page (the file i
 - [ ] Idle (close the player): "Not playing", buttons disabled
 - [ ] Light and dark theme
 - [ ] Phone width (a single column under 400 px)
+
+## Home Assistant cannot reach Watch over Tailscale
+
+Use this when the integration says "Cannot reach the server" and the address works from another device. Home Assistant OS has its own network. The Tailscale add-on starts in user-space mode by default, so the host has no tailnet route and no tailnet DNS.
+
+Fix, in order:
+
+1. In the **Tailscale** add-on, open **Configuration**, set `userspace_networking: false`, and restart the add-on.
+2. Point Home Assistant DNS at Tailscale's resolver. In the HA terminal:
+
+   ```bash
+   ha dns options --servers dns://100.100.100.100
+   ha dns restart
+   ```
+
+3. Check the name resolves:
+
+   ```bash
+   getent hosts <machine>.<tailnet>.ts.net
+   ```
+
+4. Check the network. `--resolve` skips DNS, so this tests the path alone:
+
+   ```bash
+   curl -sk -o /dev/null -w '%{http_code}\n' --resolve <machine>.<tailnet>.ts.net:<port>:<tailscale-ip> https://<machine>.<tailnet>.ts.net:<port>/api/ha/state
+   ```
+
+   | Answer | Meaning |
+   |--------|---------|
+   | `401` | The network works. The server wanted a token. |
+   | `404` | The network works. The server has no token set (API off). |
+   | No answer | Still a network problem. Check steps 1 and 2. |
+
+   If step 3 fails but step 4 gives `401`, DNS is the problem: repeat step 2.
+
+**Reverse proxy in front.** If Home Assistant reaches Watch through a proxy such as Nginx Proxy Manager, and the proxy's upstream is HTTPS (for example `tailscale serve`), add this under the proxy host's **Advanced** settings. Without it the proxy sends no server name, the TLS handshake fails, and you get a 502:
+
+```nginx
+proxy_ssl_server_name on;
+proxy_ssl_name <machine>.<tailnet>.ts.net;
+```
+
+Use your own names for the placeholders. Do not post them in public issues.
 
 ## What a plain YAML setup can do
 

@@ -4,11 +4,14 @@ All configuration lives in two files:
 
 **`.env`** — your secrets and server settings (never share this file):
 ```
-BRG_BOT_TOKEN=123456789:ABCdefGhIjKlMnOpQrStUvWxYz
-BRG_ADMIN_CHAT_ID=987654321
 BRG_PIN=1234
 BRG_BASE_URL=http://192.168.1.100:8080
+BRG_TIMEZONE=Europe/London
+BRG_NOTIFY_BACKEND=signal
+BRG_SIGNAL_ACCOUNT=<bot number, E.164>
+BRG_SIGNAL_ADMIN=<admin number or Signal UUID>,<another>
 ```
+Telegram settings (`BRG_BOT_TOKEN`, `BRG_ADMIN_CHAT_ID`, a `telegram:` section) are ignored. Signal is the only chat backend.
 
 **`config.yaml`** — app behavior (references `.env` variables via `${VAR}` syntax):
 ```yaml
@@ -35,7 +38,7 @@ database:
 
 watch_limits:
   daily_limit_minutes: 120       # 0 = unlimited (global fallback when no category limits set)
-  timezone: America/New_York     # your local timezone
+  timezone: America/New_York     # your local timezone (BRG_TIMEZONE). Schedules, limits and bedtime use it
   notify_on_limit: true          # notify parent when limit is hit
 ```
 
@@ -106,10 +109,26 @@ If you skip `config.yaml` entirely, everything falls back to environment variabl
 | `BRG_POLL_INTERVAL` | Pending page poll interval (ms) | `3000` |
 | `BRG_LOCALE` | UI/bot language (`en` or `nb`) | `en` |
 | `BRG_TIME_FORMAT` | Time display format (`locale`, `12h`, `24h`) | `locale` |
-| `BRG_YOUTUBE_MAX_RESULTS` | Max search results | `10` |
+| `BRG_YOUTUBE_MAX_RESULTS` | Max search results | `50` |
 | `BRG_BASE_URL` | LAN URL for links in chat messages (e.g. `http://192.168.1.100:8080`) | — |
 | `BRG_EMBED_HOST` | Player iframe origin (`https://www.youtube-nocookie.com` or `https://www.youtube.com`) — see [Player Embed Origin](#player-embed-origin) | `https://www.youtube-nocookie.com` |
 | `BRG_DB_PATH` | SQLite database path | `db/videos.db` |
+| `BRG_TIMEZONE` | Time zone for schedules, limits and bedtime (for example `Europe/London`) | `America/New_York` |
+| `BRG_DAILY_LIMIT_MINUTES` | Global daily limit, 0 = unlimited | `0` (the example `config.yaml` sets 120) |
+| `BRG_NOTIFY_ON_LIMIT` | Tell the parent when the limit is hit | `true` |
+| `BRG_SHORTS_ENABLED` | Show YouTube Shorts | `false` |
+| `BRG_CHANNEL_CACHE_RESULTS` | Videos cached per allowed channel | `200` |
+| `BRG_CHANNEL_CACHE_TTL` | Seconds between channel refreshes | `1800` |
+| `BRG_YDL_TIMEOUT` | Seconds for one yt-dlp call | `30` |
+| `BRG_LOG_LEVEL` | `debug`, `info`, `warning`, `error` | `info` |
+| `BRG_SESSION_SECRET` | Key for session cookies | made at start |
+| `BRG_HTTPS_ONLY` | Mark cookies secure (use `0` only for plain HTTP on a LAN) | `1` |
+| `BRG_FORWARDED_ALLOW_IPS` | Proxy addresses whose forwarded headers are trusted | `127.0.0.1` |
+| `BRG_TODDLER_PROFILES` | Comma list of profile names set to toddler mode at start | — |
+| `BRG_GATE_LEVEL` | Lowest parent-gate level (1 to 5) for every profile | — |
+| `BRG_HA_TOKEN_FILE` | File holding the Home Assistant API token (a Docker secret). See [home-assistant.md](home-assistant.md) | — (API off) |
+| `BRG_HA_TOKEN` | The token itself, for development only | — |
+| `BRG_UPDATE_DIR` | Folder where `/update` leaves a request for the host runner | — (`/update` says "not set up") |
 
 ## Adding a search term
 
