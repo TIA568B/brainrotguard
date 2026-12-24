@@ -126,6 +126,7 @@ A view for children too young to read, turned on per profile with `/child toddle
 - From bedtime until the morning, the toddler view shows only approved videos with a sleepy word in the title, such as bed, bedtime, sleep, lullaby or goodnight (English and Norwegian). No match shows the sleeping face.
 - The morning start is the day's schedule start (`/time start`), or 06:00 if none is set. The clock uses `BRG_TIMEZONE`.
 - It works on the home grid, shuffle, channels, search and the play page, and is checked on the server.
+- A page that's already open switches to the bedtime videos by itself within about 20 seconds, and back again in the morning. A video that's already playing may finish.
 
 ## Signal control plane
 - Approvals, admin commands and alerts go through Signal, using a signal-cli daemon that runs next to the app.

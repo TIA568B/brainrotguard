@@ -121,10 +121,23 @@ async def toddler_home(request: Request, v: str = "", new: str = ""):
         "asleep": asleep,
         "player_config": {
             "profileId": cs.profile_id,
+            "bedtime": bedtime_on(request.app.state, cs),      # what this grid was made for; see /toddler/now
             # A /watch link lands here with ?v=: open that video straight away.
             "startVideo": v if (v and not asleep and VIDEO_ID_RE.match(v)) else "",
         },
     })
+
+
+@router.get("/toddler/now")
+async def toddler_now(request: Request):
+    """Is it bedtime mode, or time to sleep? An open page asks, so it can swap its videos when that changes."""
+    profile = _profile(request)
+    if not profile or not profile.get("toddler_mode"):
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    cs = get_child_store(request)
+    if playable_videos(request.app.state, cs)[1]:
+        return JSONResponse({"sleep": True})
+    return JSONResponse({"bedtime": bedtime_on(request.app.state, cs)})
 
 
 @router.get("/toddler/shuffle")

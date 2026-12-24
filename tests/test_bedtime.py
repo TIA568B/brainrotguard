@@ -9,6 +9,7 @@ from data import bedtime as bt
 from tests.test_playback_stop import _bot, _run, _web, store  # noqa: F401  (store is a fixture)
 from tests.test_web_integration import _reset_limiter  # noqa: F401  (autouse: no rate limit across web tests)
 from web.bedtime_terms import is_bedtime_video
+from web.cache import invalidate_catalog_cache
 
 
 # --- matcher ---
@@ -126,6 +127,27 @@ def test_every_toddler_endpoint_filters_at_bedtime(store, monkeypatch):
     # search: the tile's matches AND the bedtime words ("dog" tile: only the bedtime dog video)
     assert _ids(c.get("/toddler/search/videos", params={"term": "dog"}).json()["videos"]) == {"bed00000005"}
     assert _ids(c.get("/toddler/search/videos", params={"term": "bed"}).json()["videos"]) >= {"bed00000001"}
+
+
+def test_open_page_is_told_when_bedtime_starts_and_ends(store, monkeypatch):
+    _videos(store)
+    c = _web(store)
+    store.set_setting("bedtime", "18:30")
+    _freeze(monkeypatch, 18, 29)
+    assert '"bedtime": false' in c.get("/toddler").text
+    assert c.get("/toddler/now").json() == {"bedtime": False}
+    _freeze(monkeypatch, 18, 30)
+    assert c.get("/toddler/now").json() == {"bedtime": True}
+    assert '"bedtime": true' in c.get("/toddler").text
+    _freeze(monkeypatch, 6, 0)
+    assert c.get("/toddler/now").json() == {"bedtime": False}
+    for vid in ("bed00000001", "slp00000002", "bed00000005"):
+        store.update_status(vid, "denied", profile_id="kid")
+    invalidate_catalog_cache(c.app.state)
+    _freeze(monkeypatch, 19, 0)
+    assert c.get("/toddler/now").json() == {"sleep": True}
+    store.set_toddler_mode("kid", False)
+    assert c.get("/toddler/now").status_code == 404
 
 
 def test_nothing_matching_shows_sleep(store, monkeypatch):

@@ -260,7 +260,9 @@
             .then(function (d) {
                 if (seq !== openSeq) return;
                 if (!d.ok) {
-                    if (d.reason === 'sleep') timesUp(); else close();
+                    if (d.reason === 'sleep') { timesUp(); return; }
+                    close();
+                    refreshVideos();      // the card was out of date, so the others may be too
                     return;
                 }
                 confirmed = vid;
@@ -483,26 +485,33 @@
     // Fill the home grid with videos not on it yet, in a new order.
     var shuffleBtn = document.getElementById('tb-shuffle');      // not there when the grid is empty
     var shuffling = false;
+    // Resolves to true once the grid is up to date.
     function newVideos(scroll) {
-        if (shuffling) return;
+        if (shuffling) return Promise.resolve(false);
         shuffling = true;
         if (shuffleBtn) shuffleBtn.setAttribute('aria-busy', 'true');
         var seen = Array.prototype.map.call(homeGrid.querySelectorAll('a.tcard[data-vid]'),
                                             function (a) { return a.getAttribute('data-vid'); });
-        fetch('/toddler/shuffle?seen=' + encodeURIComponent(seen.join(',')), {credentials: 'same-origin'})
+        return fetch('/toddler/shuffle?seen=' + encodeURIComponent(seen.join(',')), {credentials: 'same-origin'})
             .then(function (r) { return r.json(); })
             .then(function (d) {
-                if (d.sleep) { location.href = '/toddler'; return; }
+                if (d.sleep) {
+                    if (state() !== 'closed') return false;      // the player shows time's up itself
+                    location.href = '/toddler';
+                    return false;
+                }
                 var videos = d.videos || [];
-                if (!videos.length) return;
+                if (!videos.length) return !!d.videos;
                 while (homeGrid.firstChild) homeGrid.removeChild(homeGrid.firstChild);
                 videos.forEach(function (v, i) { homeGrid.appendChild(card(v, i)); });
                 if (scroll) window.scrollTo({top: 0, behavior: 'smooth'});
+                return true;
             })
-            .catch(function () {})
-            .then(function () {
+            .catch(function () { return false; })
+            .then(function (done) {
                 shuffling = false;
                 if (shuffleBtn) shuffleBtn.removeAttribute('aria-busy');
+                return done;
             });
     }
     if (shuffleBtn) shuffleBtn.addEventListener('click', function () { newVideos(true); });
@@ -528,6 +537,46 @@
         go('channel', a.getAttribute('data-channel'));
     });
 
+    // Swap out every video on the page: the home grid, an open channel or search, the player's suggestions.
+    function refreshVideos() {
+        var view = (history.state && history.state.view) || 'home';
+        return newVideos(view === 'home' && state() === 'closed').then(function (done) {
+            if (!done) return false;
+            if (state() !== 'closed') {
+                renderSuggestions(Array.prototype.map.call(homeGrid.querySelectorAll('a.tcard[data-vid]'), function (a) {
+                    var img = a.querySelector('img');
+                    return {video_id: a.getAttribute('data-vid'), title: a.getAttribute('aria-label'),
+                            thumbnail_url: img ? img.src : ''};
+                }).filter(function (v) { return v.video_id !== current; }).slice(0, 4));
+            } else if (view !== 'home' && view !== 'search') {
+                showView(history.state);
+            }
+            return true;
+        });
+    }
+
+    // The page can stay open all day, so ask whether bedtime mode has started or ended since the
+    // videos on it were picked. If a swap fails, cfg.bedtime is left alone and the next check retries.
+    var checking = false;
+    function checkBedtime() {
+        if (checking || timesUpShown || document.visibilityState === 'hidden') return;
+        checking = true;
+        fetch('/toddler/now', {headers: {Accept: 'application/json'}, cache: 'no-store'})
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.sleep) {
+                    if (state() === 'closed') window.location.replace('/toddler');
+                    return;
+                }
+                if (typeof d.bedtime !== 'boolean' || d.bedtime === cfg.bedtime) return;
+                return refreshVideos().then(function (done) { if (done) cfg.bedtime = d.bedtime; });
+            })
+            .catch(function () {})
+            .then(function () { checking = false; });
+    }
+    setInterval(checkBedtime, 20000);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) checkBedtime(); });
+
     window.addEventListener('popstate', function (e) {
         close();
         showView(e.state);
@@ -544,7 +593,7 @@
     showView(history.state);
 
     document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState !== 'hidden') return;
+        if (document.visibilityState !== 'hidden') { checkBedtime(); return; }      // the tablet was woken up
         if (state() === 'playing') { try { player.pauseVideo(); } catch (e) {} }
         savePosition();
         report(true, true);
