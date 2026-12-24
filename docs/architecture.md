@@ -1,14 +1,58 @@
 # Architecture
 
-Watch is a fork of [BrainRotGuard](https://github.com/GHJJ123/brainrotguard) by GHJJ123. The two diagrams below come from the original design. They show Telegram where Watch now uses Signal, and they do not show the toddler view, bedtime mode or Home Assistant. The text on this page is current.
+## System
 
-<img src="architecture.png" alt="Original BrainRotGuard architecture diagram: FastAPI web routes, API endpoints, a chat bot, SQLite database, and external services. Watch uses Signal instead of Telegram." width="900">
+```mermaid
+flowchart LR
+    Kid["Child's tablet<br/>(browser or installed app)"]
+    Parent["Parent's phone<br/>(Signal)"]
+    HA["Home Assistant"]
+    subgraph Host["Your server"]
+        Web["Watch web app<br/>(FastAPI)"]
+        Bot["ApprovalBot<br/>(bot/signal_bot.py)"]
+        DB[("SQLite")]
+        YT["yt-dlp"]
+        SC["signal-cli<br/>(JSON-RPC, internal network)"]
+    end
+    YouTube["YouTube"]
+    SignalNet["Signal service"]
 
-## Request Flow
+    Kid -->|"pages, search, requests"| Web
+    Web --> DB
+    Web --> YT
+    YT -->|"search, metadata"| YouTube
+    Kid -->|"embedded player"| YouTube
+    Web --> Bot
+    Bot --> DB
+    Bot --> SC
+    SC <--> SignalNet
+    SignalNet <--> Parent
+    HA -->|"/api/ha/ with bearer token"| Web
+```
 
-<img src="request-flow.png" alt="Original sequence diagram of the request and approval flow between kid tablet, FastAPI server, chat bot, and parent phone. In Watch the chat is Signal." width="900">
+## Request flow
 
-In Watch:
+```mermaid
+sequenceDiagram
+    participant K as Child's tablet
+    participant W as Watch web app
+    participant B as ApprovalBot
+    participant S as signal-cli
+    participant P as Parent's phone
+
+    K->>W: Search for a video
+    W-->>K: Results (yt-dlp)
+    K->>W: Request a video
+    W->>B: New pending request
+    B->>S: Message with thumbnail, title, channel, length, poll
+    S->>P: Signal message and poll
+    P->>S: Vote (Approve as Educational, Approve as Fun, Deny, ...)
+    S->>B: Vote received
+    B->>W: Store the decision
+    B->>S: Edit the message to show the result
+    K->>W: Poll status every 3 seconds
+    W-->>K: Approved: play the video
+```
 
 1. The child asks for a video. The web app looks it up with yt-dlp and stores a pending request.
 2. The bot sends the parent a Signal message with the thumbnail, title, channel and length, and a poll.
@@ -26,7 +70,7 @@ In Watch:
 | YouTube | `youtube/` | yt-dlp search and metadata. No API key. |
 | Language | `i18n/` | English and Norwegian text. |
 | Home Assistant integration | `homeassistant/` | Custom integration and card. Published to the `hawatch` repository by `homeassistant/publish.sh`. |
-| Ops | `prod/`, `security/` | Update, backup, rollback and Signal scripts. Scans and upstream sync. |
+| Ops | `prod/`, `security/` | Update, backup, rollback and Signal scripts. Security scans. |
 
 The chat backend is chosen by `BRG_NOTIFY_BACKEND`: `signal` (default) or `none`.
 
@@ -45,10 +89,10 @@ A profile in toddler mode (`/child toddler <name> on`) gets `/toddler` as its ho
 
 ## Player link (Home Assistant)
 
-The child's player page posts its state (video, playing or paused, position) to `POST /api/player/sync` every 3 seconds and on each change (`web/static/player-sync.js`). The server keeps it in memory in `data/player_state.py`; titles and thumbnails are read from the database, never from the request. The reply can carry one command from Home Assistant (`pause`, `play`, `skip`), which the page acknowledges and obeys. Home Assistant talks to `GET /api/ha/state` and `POST /api/ha/command` with a bearer token, outside the profile session and the PIN. Watch time is still counted only by the heartbeat, so the link cannot grant time. See [home-assistant.md](home-assistant.md).
+The child's player page posts its state (video, playing or paused, position) to `POST /api/player/sync` every 3 seconds and on each change (`web/static/player-sync.js`). The server keeps it in memory in `data/player_state.py`; titles and thumbnails are read from the database, never from the request. The reply can carry one command from Home Assistant (`pause`, `play`, `skip`), which the page acknowledges and obeys. Home Assistant talks to `GET /api/ha/state` and `POST /api/ha/command` with a bearer token, outside the profile session and the PIN. Watch time is counted only by the heartbeat, so the link cannot grant time. See [home-assistant.md](home-assistant.md).
 
 ## Security
 
 - Headers and a strict Content Security Policy come from `web/middleware.py`. PINs are salted scrypt hashes (`data/pinhash.py`).
 - The container runs as a non-root user. The port listens on localhost in prod, behind `tailscale serve` or another HTTPS proxy.
-- Scans and the upstream sync are in the [README](../README.md#security-tooling).
+- The scans are in the [README](../README.md#security-tooling).

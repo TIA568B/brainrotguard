@@ -11,7 +11,6 @@ BRG_NOTIFY_BACKEND=signal
 BRG_SIGNAL_ACCOUNT=<bot number, E.164>
 BRG_SIGNAL_ADMIN=<admin number or Signal UUID>,<another>
 ```
-Telegram settings (`BRG_BOT_TOKEN`, `BRG_ADMIN_CHAT_ID`, a `telegram:` section) are ignored. Signal is the only chat backend.
 
 **`config.yaml`** — app behavior (references `.env` variables via `${VAR}` syntax):
 ```yaml
@@ -73,7 +72,7 @@ For contributors adding another language, see the locale guide in [`i18n/locales
 - `https://www.youtube-nocookie.com` — the default. Keeps `www.youtube.com` out of the DNS allowlist entirely, so DNS-level blocking (see [setup.md](setup.md#dns-blocking-optional-second-layer)) stays effective.
 - `https://www.youtube.com` — drops DNS enforcement (playback needs `www.youtube.com` whitelisted, and DNS can't tell an embedded player apart from a browser tab on that domain) but keeps the signed-in Google session, which avoids YouTube's "confirm you're not a bot" wall on embedded playback.
 
-Any other value falls back to the nocookie default. This setting requires v1.32.0 or later — earlier images don't have the `embed_host` field and will reject it with a `TypeError` if set in `config.yaml`.
+Any other value falls back to the nocookie default.
 
 ### Home Assistant API
 

@@ -2,8 +2,6 @@
 
 Full walkthrough for getting Watch running. If you know Docker already, the [Quick Start in the README](../README.md#quick-start) may be all you need.
 
-Watch is a fork of [BrainRotGuard](https://github.com/GHJJ123/brainrotguard) by GHJJ123.
-
 ## Contents
 - [Step 1: Install Watch](#step-1-install-watch)
 - [Step 2: Set up approvals](#step-2-set-up-approvals)
@@ -36,7 +34,7 @@ All settings are in the [Configuration Reference](configuration.md).
 
 ## Step 2: Set up approvals
 
-Approvals come from **ApprovalBot** on Signal. Telegram support was removed from this fork. If you set `BRG_NOTIFY_BACKEND=none`, or no Signal account, Watch runs but sends no requests.
+Approvals come from **ApprovalBot** on Signal. With `BRG_NOTIFY_BACKEND=none`, or no Signal account, Watch runs but sends no requests.
 
 What you need:
 - A phone number that can get an SMS or a call, for the bot's own Signal account. A separate number keeps your own account out of it.
@@ -49,7 +47,7 @@ The steps, in order:
 3. Run `prod/signal_make_group.sh <admin1> <admin2>`. This makes the approvals group and saves `BRG_SIGNAL_GROUP_ID`.
 4. On each phone, accept the group invite and send `/help`.
 
-Admins can be phone numbers (E.164, such as `+44...`) or Signal UUIDs, for people who hide their number. Only listed admins can approve or run commands. Full detail, including linking your own account instead: the Signal section of [PROD_RUNBOOK.md](../PROD_RUNBOOK.md#signal-approvals-and-admin-branch-kidsafe-signal).
+Admins can be phone numbers (E.164, such as `+44...`) or Signal UUIDs, for people who hide their number. Only listed admins can approve or run commands. Full detail, including linking your own account: the Signal section of [PROD_RUNBOOK.md](../PROD_RUNBOOK.md#signal-approvals-and-admin-branch-kidsafe-signal).
 
 ## Step 3: Start it up
 
@@ -107,7 +105,7 @@ Without this step, your kid can just open youtube.com in a browser or use the Yo
 
 DNS blocking closes a gap the app itself cannot: a second device, or a browser tab that simply goes to youtube.com directly. Whether it works depends on which embed origin Watch is using.
 
-**With the default `youtube-nocookie.com` embeds** (v1.32.0+), it works. Block `www.youtube.com` and allow only what the embedded player needs:
+**With the default `youtube-nocookie.com` embeds**, it works. Block `www.youtube.com` and allow only what the embedded player needs:
 
 ```
 @@||youtube-nocookie.com^
@@ -119,13 +117,13 @@ The player loads from `youtube-nocookie.com`, and YouTube's own site does not se
 
 **With `BRG_EMBED_HOST=https://www.youtube.com`**, it cannot work. Playback requires allowing `www.youtube.com`, and DNS cannot tell an embedded player apart from a browser tab — same domain, same query. On that setting, use the device-level controls above instead.
 
-**The tradeoff.** Nocookie embeds drop the signed-in Google session, so YouTube's bot detection may show "Sign in to confirm you're not a bot" on anonymous embedded playback. If that appears, set `BRG_EMBED_HOST=https://www.youtube.com` and restart — at the cost of the DNS enforcement described above. See upstream issues [GHJJ123/brainrotguard#36](https://github.com/GHJJ123/brainrotguard/issues/36) and [GHJJ123/brainrotguard#38](https://github.com/GHJJ123/brainrotguard/issues/38).
+**The tradeoff.** Nocookie embeds drop the signed-in Google session, so YouTube's bot detection may show "Sign in to confirm you're not a bot" on anonymous embedded playback. If that appears, set `BRG_EMBED_HOST=https://www.youtube.com` and restart — at the cost of the DNS enforcement described above.
 
 DNS blocking is bypassed by encrypted DNS (DoH), which most browsers enable without admin rights, and by a phone hotspot or VPN. Treat it as a layer, not a wall — the device-level controls above are what actually hold.
 
 ## Using the Pre-Built Docker Image
 
-If you don't want to build from source, you can pull the pre-built image from GitHub Container Registry. It is published by the Docker Publish workflow when a release is made on this repository, so it exists only once there is a release. It supports both `amd64` and `arm64` (for example a Raspberry Pi).
+If you don't want to build from source, you can pull the pre-built image from GitHub Container Registry. It is published by the Docker Publish workflow when a release is made, so it exists only once there is a release. It supports both `amd64` and `arm64` (for example a Raspberry Pi).
 
 ```bash
 docker pull ghcr.io/tia568b/brainrotguard:latest
@@ -164,5 +162,5 @@ See [Running Without Docker](running-without-docker.md) for a plain Python setup
 |-------|-------|
 | Home Assistant card and sensors | [home-assistant.md](home-assistant.md) |
 | Backups, rollback, `/update`, scheduled jobs | [PROD_RUNBOOK.md](../PROD_RUNBOOK.md) |
-| Security scans (SCA, SAST, DAST) and upstream sync | [Security tooling in the README](../README.md#security-tooling) |
+| Security scans (SCA, SAST, DAST) | [Security tooling in the README](../README.md#security-tooling) |
 | Problems | [troubleshooting.md](troubleshooting.md) |

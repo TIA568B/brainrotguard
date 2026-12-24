@@ -6,8 +6,8 @@
 
 | What | Value |
 |---|---|
-| URL (tailnet only) | https://omen.tailc7afcd.ts.net:10000 |
-| Host | `omen` (this machine) |
+| URL (tailnet only) | `https://<machine>.<tailnet>.ts.net:10000` |
+| Host | this machine |
 | Compose project | `kidsafe-prod`, file `prod/docker-compose.prod.yml` |
 | Container / image | `kidsafe-prod` / `kidsafe-prod:local` (built from branch `kidsafe-toddler`) |
 | Bind | `127.0.0.1:8080` only. No LAN or public port. |
@@ -23,14 +23,14 @@ HTTPS comes from `tailscale serve` on this host:
 tailscale serve --bg --https=10000 http://127.0.0.1:8080
 ```
 
-Undo: `tailscale serve --https=10000 off`. The existing serve entries on `:443` (-> 5476) and `:8443` (-> 8081) were left untouched. Funnel is NOT used, so the app is not on the public internet.
+Undo: `tailscale serve --https=10000 off`. Funnel is not used, so the app is not on the public internet.
 
 ## Secrets
 
 - File: `/home/dc/KidSafe/prod/.env`, mode 600, gitignored. Template: `prod/.env.example`.
 - `BRG_SESSION_SECRET` was generated at install (`secrets.token_hex(32)`). Changing it logs everyone out.
 - **Signal:** the bot's account, admin numbers and group are in `prod/.env`; see the Signal section below. Without them the web app and toddler view work, but there are no approvals, PIN commands or alerts.
-- `BRG_BASE_URL` is already the tailnet URL above, so links in the bot's messages open it.
+- `BRG_BASE_URL` is the tailnet URL above, so links in the bot's messages open it.
 
 ## Profiles, PIN and the toddler view
 
@@ -116,7 +116,7 @@ The first command makes a folder both `dc` and the container user (999) can writ
 | `22ff9d34` | kidsafe-prod-health | every 15 min | `prod/status.sh`; prints an alert and fails when unhealthy (alert after 2 failures in a row) |
 | `3b6e387f` | kidsafe-dast-daily | 00:01 daily | staging DAST only (from the audit) |
 
-These jobs are owned by Riker's main thread. Manage them there or with `kirocrew cron list`.
+Manage them with `kirocrew cron list`.
 
 ## Smoke test done (2026-12-19, over the HTTPS URL from this host)
 
@@ -174,7 +174,7 @@ The gate behaviour was tested on a scratch clone with fake upstream commits. A r
 
 ## Signal (approvals and admin), branch `kidsafe-signal`
 
-Signal is the only chat backend (`BRG_NOTIFY_BACKEND=signal`, or `none` for no bot). Telegram support was removed on 2026-12-21; `BRG_BOT_TOKEN` and `BRG_ADMIN_CHAT_ID` in `prod/.env` are now ignored and can be deleted. With no Signal account configured, the app runs normally and simply sends no approvals.
+Signal is the chat backend (`BRG_NOTIFY_BACKEND=signal`, or `none` for no bot). With no Signal account configured, the app runs normally and simply sends no approvals.
 
 | Part | Value |
 |---|---|
@@ -186,7 +186,7 @@ Signal is the only chat backend (`BRG_NOTIFY_BACKEND=signal`, or `none` for no b
 | Backup | `prod/backup.sh` stops signal-cli for a few seconds and writes `prod/backups/signal-<stamp>.tgz` (mode 600, newest 14 kept). Encrypt any copy that leaves this machine. |
 | Env (`prod/.env`) | `BRG_SIGNAL_ACCOUNT` = linked account number (E.164). `BRG_SIGNAL_ADMIN` = comma list of numbers or Signal UUIDs (for people who hide their number) allowed to approve and run commands (default: the account). `BRG_SIGNAL_NAME` = the profile name chats show (default `ApprovalBot`; set once at startup, and again only when it changes). `BRG_SIGNAL_POLLS=0` = offer choices as typed reply codes instead of polls (an older Signal app may not show polls). |
 
-### Setup with a separate Watch number (chosen): register, then make the approvals group
+### Setup with a separate Watch number: register, then make the approvals group
 Watch has its own number, `+44WATCH_NUMBER`. It must be able to receive an SMS or a voice call. Registration runs through the running daemon's JSON-RPC (`register` and `verify` in multi-account mode). This is the safe way: the daemon is the only process that uses its data folder, and the new account is picked up without a restart. The captcha link and the SMS code are secrets: the scripts read them hidden from stdin, and they are never in argv, env, files, logs or shell history.
 
 1. **Captcha** (you, in a browser): open [signalcaptchas.org](https://signalcaptchas.org/registration/generate.html) and solve it. Right-click "Open Signal" and copy the link. It starts with `signalcaptcha://` and expires after a few minutes.
@@ -232,8 +232,8 @@ Watch has its own number, `+44WATCH_NUMBER`. It must be able to receive an SMS o
 - Duplicate or old (over 10 min) messages are dropped, and each sender is limited to 20 messages a minute.
 - A `/child pin` sent in the group is visible to both parents in the chat history.
 
-### Alternative: link to your own account (`prod/signal_link.sh`, not used)
-`prod/signal_link.sh` links signal-cli as a secondary device of an existing account (QR scan within about 60 s). Then approvals arrive in Note to Self. Privacy cost: a linked device receives everything that account receives, and signal-cli keeps the last 1000 events in memory. This is why a separate number was chosen.
+### Alternative: link to your own account (`prod/signal_link.sh`)
+`prod/signal_link.sh` links signal-cli as a secondary device of an existing account (QR scan within about 60 s). Then approvals arrive in Note to Self. Privacy cost: a linked device receives everything that account receives, and signal-cli keeps the last 1000 events in memory. A separate number avoids this.
 
 ### Deploy state
 - `kidsafe-signal` was deployed to prod on 2026-12-19: `prod/backup.sh`, then `prod/update.sh` from a checkout of `kidsafe-signal`. Gates: SCA 0, SAST 0 critical/high. Both containers are healthy with 0 restarts.

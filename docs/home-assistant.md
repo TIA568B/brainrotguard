@@ -1,7 +1,5 @@
 # Home Assistant
 
-Watch is a fork of [BrainRotGuard](https://github.com/GHJJ123/brainrotguard) by GHJJ123. The Home Assistant link is part of Watch, not of the original.
-
 See what a child is watching from Home Assistant (HA), and send a few commands: pause or play, a random video, a sleep timer, close the app (`/kill`).
 
 **LAN or tailnet only.** The API is protected by a token, but it is not built for the open internet. Reach it over your home network or Tailscale. Do not publish it.
@@ -16,7 +14,7 @@ See what a child is watching from Home Assistant (HA), and send a few commands: 
 - The player page reports its state to the server every 3 seconds and when it changes. The reply can carry one command: `pause`, `play` or `skip`. This is the only way to reach a YouTube player inside a child's browser.
 - HA reads the state and posts commands. `timer`, `kill` and `bonus_minutes` write the same settings as the chat commands `/timer`, `/kill` and `/time add`, so a change in one shows in the other.
 - Player state is held in memory. A restart of Watch makes every profile `idle` until a player reports again.
-- Updates are **polled**. HA asks every 10 seconds while something plays and every 60 seconds otherwise. There is no push in this version.
+- Updates are **polled**. HA asks every 10 seconds while something plays and every 60 seconds otherwise. Watch does not push updates.
 
 ## 1. Create the token
 
@@ -107,8 +105,6 @@ Answers: `200 {"ok": true}`. `404` unknown profile. `409 {"ok": false, "reason":
 
 Limits are not bypassed. `play` only resumes the player: a spent daily budget, a running-out `/timer`, `/kill`, the schedule window and bedtime mode still stop it. `skip_random` uses the same rules as the toddler shuffle.
 
-Easy next steps that are not in this version: `/bedtime` set and off, `/shorts on|off`.
-
 ## 3. The Home Assistant integration
 
 Needs HA 2024.6 or newer.
@@ -140,7 +136,7 @@ Removing the integration in the HA UI removes its devices and entities.
 ### Limits you will notice
 
 - **Polling.** The tile can be 10 seconds behind while playing, 60 seconds otherwise. After a command HA refreshes 2 seconds later.
-- **A hidden tab.** Browsers slow timers in a hidden tab, so a video playing in a background tab may show as `idle` and refuse commands. Watching in a background tab is not supported.
+- **A hidden tab.** Browsers slow timers in a hidden tab, so a video playing in a background tab may show as `idle` and refuse commands. Keep the player in the foreground tab.
 - **Sound.** A `play` from HA on a tablet that blocks autoplay with sound may start muted. The player shows its sound button, as it does today.
 - **Sleep and Wi-Fi.** A tablet that sleeps or loses Wi-Fi turns `idle` after 30 seconds. `pause` and `play` then answer 409 `idle`.
 - **Restart.** After Watch restarts, profiles are `idle` until a player reports again (3 seconds with a page open).
