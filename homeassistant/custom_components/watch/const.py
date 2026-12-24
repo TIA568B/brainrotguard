@@ -1,8 +1,8 @@
-"""Constants for the KidSafe Watch integration."""
+"""Constants for the Watch integration."""
 
 from datetime import timedelta
 
-DOMAIN = "kidsafe"
+DOMAIN = "watch"
 
 CONF_URL = "url"
 CONF_TOKEN = "token"
@@ -14,4 +14,4 @@ REFRESH_AFTER_COMMAND_SEC = 2
 REQUEST_TIMEOUT_SEC = 15
 
 DEFAULT_KILL_MINUTES = 30
-CARD_URL = "/kidsafe/kidsafe-card.js"
+CARD_URL = "/watch/watch-card.js"

@@ -11,16 +11,16 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import KidSafeApi, KidSafeAuthError, KidSafeCommandError, KidSafeConnectionError
+from .api import WatchApi, WatchAuthError, WatchCommandError, WatchConnectionError
 from .const import DOMAIN, POLL_IDLE, POLL_PLAYING, REFRESH_AFTER_COMMAND_SEC
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class KidSafeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+class WatchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     config_entry: ConfigEntry
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, api: KidSafeApi) -> None:
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, api: WatchApi) -> None:
         super().__init__(hass, _LOGGER, name=DOMAIN, config_entry=entry, update_interval=POLL_IDLE)
         self.api = api
         self._cancel_refresh: CALLBACK_TYPE | None = None
@@ -28,10 +28,10 @@ class KidSafeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_data(self) -> dict[str, Any]:
         try:
             data = await self.api.get_state()
-        except KidSafeAuthError as err:
+        except WatchAuthError as err:
             raise ConfigEntryAuthFailed from err
-        except KidSafeConnectionError as err:
-            raise UpdateFailed(f"Cannot reach KidSafe: {err}") from err
+        except WatchConnectionError as err:
+            raise UpdateFailed(f"Cannot reach Watch: {err}") from err
         playing = any(p.get("state") == "playing" for p in data.get("profiles", []))
         self.update_interval = POLL_PLAYING if playing else POLL_IDLE
         return data
@@ -44,13 +44,13 @@ class KidSafeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Send a command; raise HomeAssistantError with the server's reason. Refresh soon after."""
         try:
             await self.api.command(command, profile, minutes)
-        except KidSafeCommandError as err:
-            raise HomeAssistantError(f"KidSafe refused {command}: {err.reason}") from err
-        except KidSafeAuthError as err:
+        except WatchCommandError as err:
+            raise HomeAssistantError(f"Watch refused {command}: {err.reason}") from err
+        except WatchAuthError as err:
             self.config_entry.async_start_reauth(self.hass)
-            raise HomeAssistantError("KidSafe refused the token") from err
-        except KidSafeConnectionError as err:
-            raise HomeAssistantError(f"Cannot reach KidSafe: {err}") from err
+            raise HomeAssistantError("Watch refused the token") from err
+        except WatchConnectionError as err:
+            raise HomeAssistantError(f"Cannot reach Watch: {err}") from err
         self._schedule_refresh()
 
     def _schedule_refresh(self) -> None:

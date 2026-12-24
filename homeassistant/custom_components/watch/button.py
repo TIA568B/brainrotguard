@@ -7,15 +7,15 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .entity import KidSafeProfileEntity, KidSafeServerEntity, setup_profile_entities
+from .entity import WatchProfileEntity, WatchServerEntity, setup_profile_entities
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    async_add_entities([KidSafeCancelTimer(entry.runtime_data)])
-    setup_profile_entities(entry, hass, async_add_entities, lambda c, pid: [KidSafeRandomVideo(c, pid)])
+    async_add_entities([WatchCancelTimer(entry.runtime_data)])
+    setup_profile_entities(entry, hass, async_add_entities, lambda c, pid: [WatchRandomVideo(c, pid)])
 
 
-class KidSafeRandomVideo(KidSafeProfileEntity, ButtonEntity):
+class WatchRandomVideo(WatchProfileEntity, ButtonEntity):
     _attr_translation_key = "random_video"
 
     def __init__(self, coordinator, profile_id: str) -> None:
@@ -25,7 +25,7 @@ class KidSafeRandomVideo(KidSafeProfileEntity, ButtonEntity):
         await self.coordinator.async_command("skip_random", profile=self.profile_id)
 
 
-class KidSafeCancelTimer(KidSafeServerEntity, ButtonEntity):
+class WatchCancelTimer(WatchServerEntity, ButtonEntity):
     _attr_translation_key = "cancel_timer"
 
     def __init__(self, coordinator) -> None:

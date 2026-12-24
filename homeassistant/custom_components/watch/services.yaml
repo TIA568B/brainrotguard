@@ -28,7 +28,7 @@ kill:
 add_bonus_minutes:
   target:
     entity:
-      integration: kidsafe
+      integration: watch
       domain: media_player
   fields:
     minutes:

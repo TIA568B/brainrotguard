@@ -10,14 +10,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DEFAULT_KILL_MINUTES
-from .entity import KidSafeServerEntity
+from .entity import WatchServerEntity
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    async_add_entities([KidSafeKillSwitch(entry.runtime_data)])
+    async_add_entities([WatchKillSwitch(entry.runtime_data)])
 
 
-class KidSafeKillSwitch(KidSafeServerEntity, SwitchEntity):
+class WatchKillSwitch(WatchServerEntity, SwitchEntity):
     _attr_translation_key = "app_closed"
 
     def __init__(self, coordinator) -> None:

@@ -1,4 +1,4 @@
-"""KidSafe Watch: see and control the KidSafe player from Home Assistant."""
+"""Watch: see and control the Watch player from Home Assistant."""
 
 from __future__ import annotations
 
@@ -16,9 +16,9 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.loader import async_get_integration
 
-from .api import KidSafeApi
+from .api import WatchApi
 from .const import CARD_URL, CONF_TOKEN, CONF_URL, CONF_VERIFY_SSL, DEFAULT_KILL_MINUTES, DOMAIN
-from .coordinator import KidSafeCoordinator
+from .coordinator import WatchCoordinator
 
 PLATFORMS = [Platform.MEDIA_PLAYER, Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SWITCH]
 
@@ -33,21 +33,21 @@ KILL_SCHEMA = vol.Schema({vol.Optional("minutes", default=DEFAULT_KILL_MINUTES):
 CANCEL_SCHEMA = vol.Schema({})
 
 
-def _coordinators(hass: HomeAssistant) -> list[KidSafeCoordinator]:
+def _coordinators(hass: HomeAssistant) -> list[WatchCoordinator]:
     return [e.runtime_data for e in hass.config_entries.async_entries(DOMAIN) if getattr(e, "runtime_data", None)]
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Serve the card and load it on every dashboard; register the services (global, so once)."""
     integration = await async_get_integration(hass, DOMAIN)
-    card = Path(__file__).parent / "frontend" / "kidsafe-card.js"
+    card = Path(__file__).parent / "frontend" / "watch-card.js"
     await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(card), False)])
     add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")
 
     async def _run(call: ServiceCall, command: str, minutes: int | None) -> None:
         coordinators = _coordinators(hass)
         if not coordinators:
-            raise ServiceValidationError("KidSafe is not set up")
+            raise ServiceValidationError("Watch is not set up")
         for coordinator in coordinators:
             await coordinator.async_command(command, minutes=minutes)
 
@@ -68,8 +68,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     session = async_get_clientsession(hass, verify_ssl=entry.data.get(CONF_VERIFY_SSL, True))
-    api = KidSafeApi(session, entry.data[CONF_URL], entry.data[CONF_TOKEN])
-    coordinator = KidSafeCoordinator(hass, entry, api)
+    api = WatchApi(session, entry.data[CONF_URL], entry.data[CONF_TOKEN])
+    coordinator = WatchCoordinator(hass, entry, api)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

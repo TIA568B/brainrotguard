@@ -16,7 +16,7 @@ from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .entity import KidSafeProfileEntity, setup_profile_entities
+from .entity import WatchProfileEntity, setup_profile_entities
 
 STATE_MAP = {
     "playing": MediaPlayerState.PLAYING,
@@ -29,7 +29,7 @@ SERVER_ATTRIBUTES = ("timer", "timer_ends_at", "killed", "killed_until")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    setup_profile_entities(entry, hass, async_add_entities, lambda c, pid: [KidSafeMediaPlayer(c, pid)])
+    setup_profile_entities(entry, hass, async_add_entities, lambda c, pid: [WatchMediaPlayer(c, pid)])
     entity_platform.async_get_current_platform().async_register_entity_service(
         "add_bonus_minutes",
         {vol.Required("minutes"): vol.All(vol.Coerce(int), vol.Range(min=1, max=480))},
@@ -37,7 +37,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     )
 
 
-class KidSafeMediaPlayer(KidSafeProfileEntity, MediaPlayerEntity):
+class WatchMediaPlayer(WatchProfileEntity, MediaPlayerEntity):
     _attr_name = None
     _attr_media_content_type = MediaType.VIDEO
     _attr_media_image_remote_accessible = True

@@ -16,16 +16,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .entity import KidSafeProfileEntity, KidSafeServerEntity, setup_profile_entities
+from .entity import WatchProfileEntity, WatchServerEntity, setup_profile_entities
 
 
 @dataclass(frozen=True, kw_only=True)
-class KidSafeSensorDescription(SensorEntityDescription):
+class WatchSensorDescription(SensorEntityDescription):
     value_fn: Callable[[dict[str, Any]], Any]
 
 
-def _seconds(key: str, **kw: Any) -> KidSafeSensorDescription:
-    return KidSafeSensorDescription(
+def _seconds(key: str, **kw: Any) -> WatchSensorDescription:
+    return WatchSensorDescription(
         key=key, translation_key=kw.pop("translation_key", key), device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.SECONDS, suggested_unit_of_measurement=UnitOfTime.MINUTES,
         state_class=SensorStateClass.MEASUREMENT, value_fn=lambda p, k=key: p.get(k), **kw,
@@ -43,15 +43,15 @@ PROFILE_SENSORS = (
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = entry.runtime_data
-    async_add_entities([KidSafeTimerEnds(coordinator), KidSafePendingRequests(coordinator)])
+    async_add_entities([WatchTimerEnds(coordinator), WatchPendingRequests(coordinator)])
     setup_profile_entities(entry, hass, async_add_entities,
-                           lambda c, pid: [KidSafeProfileSensor(c, pid, d) for d in PROFILE_SENSORS])
+                           lambda c, pid: [WatchProfileSensor(c, pid, d) for d in PROFILE_SENSORS])
 
 
-class KidSafeProfileSensor(KidSafeProfileEntity, SensorEntity):
-    entity_description: KidSafeSensorDescription
+class WatchProfileSensor(WatchProfileEntity, SensorEntity):
+    entity_description: WatchSensorDescription
 
-    def __init__(self, coordinator, profile_id: str, description: KidSafeSensorDescription) -> None:
+    def __init__(self, coordinator, profile_id: str, description: WatchSensorDescription) -> None:
         super().__init__(coordinator, profile_id, description.key)
         self.entity_description = description
 
@@ -60,7 +60,7 @@ class KidSafeProfileSensor(KidSafeProfileEntity, SensorEntity):
         return self.entity_description.value_fn(self.profile)
 
 
-class KidSafeTimerEnds(KidSafeServerEntity, SensorEntity):
+class WatchTimerEnds(WatchServerEntity, SensorEntity):
     _attr_translation_key = "timer_ends"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
@@ -73,7 +73,7 @@ class KidSafeTimerEnds(KidSafeServerEntity, SensorEntity):
         return dt_util.parse_datetime(value) if value else None
 
 
-class KidSafePendingRequests(KidSafeServerEntity, SensorEntity):
+class WatchPendingRequests(WatchServerEntity, SensorEntity):
     _attr_translation_key = "pending_requests"
     _attr_state_class = SensorStateClass.MEASUREMENT
 

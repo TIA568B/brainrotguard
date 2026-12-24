@@ -1,9 +1,9 @@
-/* KidSafe Watch card for Home Assistant. One file, no build step, no token: it only calls HA services.
+/* Watch card for Home Assistant. One file, no build step, no token: it only calls HA services.
  *
- *   type: custom:kidsafe-card
+ *   type: custom:watch-card
  *   entity: media_player.<profile>
  */
-const KIDSAFE_STYLE = `
+const WATCH_STYLE = `
   :host { display: block; }
   ha-card { overflow: hidden; }
   .wrap { display: flex; flex-direction: column; gap: 12px; padding: 16px; color: var(--primary-text-color); }
@@ -59,7 +59,7 @@ function ksHourMinute(iso) {
   return isNaN(d) ? '' : d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
 }
 
-class KidSafeCard extends HTMLElement {
+class WatchCard extends HTMLElement {
   constructor() {
     super();
     this._hass = null;
@@ -73,7 +73,7 @@ class KidSafeCard extends HTMLElement {
 
   setConfig(config) {
     if (!config || typeof config.entity !== 'string' || config.entity.indexOf('media_player.') !== 0) {
-      throw new Error('KidSafe card: set "entity" to a media_player entity of KidSafe Watch');
+      throw new Error('Watch card: set "entity" to a media_player entity of Watch');
     }
     this._config = config;
     this._stateObj = null;
@@ -126,7 +126,7 @@ class KidSafeCard extends HTMLElement {
   _build() {
     const root = this.shadowRoot;
     const style = document.createElement('style');
-    style.textContent = KIDSAFE_STYLE;
+    style.textContent = WATCH_STYLE;
     const card = document.createElement('ha-card');
     const wrap = this._el('div', 'wrap');
 
@@ -161,9 +161,9 @@ class KidSafeCard extends HTMLElement {
     const sleep = this._el('div', 'row');
     sleep.append(this._el('span', 'label', 'Sleep timer'));
     [15, 30, 60].forEach((min) => {
-      sleep.append(this._button(min + ' min', '', () => this._call('kidsafe', 'set_timer', {minutes: min}, true)));
+      sleep.append(this._button(min + ' min', '', () => this._call('watch', 'set_timer', {minutes: min}, true)));
     });
-    this._cancel = this._button('Cancel', '', () => this._call('kidsafe', 'cancel_timer', {}, true));
+    this._cancel = this._button('Cancel', '', () => this._call('watch', 'cancel_timer', {}, true));
     sleep.append(this._cancel);
 
     this._killRow = this._el('div', 'row');
@@ -189,7 +189,7 @@ class KidSafeCard extends HTMLElement {
       this._button('Yes, close it', 'sure', () => {
         this._confirming = false;
         this._renderKill();
-        this._call('kidsafe', 'kill', {minutes: 30}, true);
+        this._call('watch', 'kill', {minutes: 30}, true);
       }),
       this._button('No', '', () => {
         this._confirming = false;
@@ -256,7 +256,7 @@ class KidSafeCard extends HTMLElement {
     } else {
       this._img.hidden = true;
     }
-    this._status.textContent = unavailable ? 'Cannot reach KidSafe'
+    this._status.textContent = unavailable ? 'Cannot reach Watch'
       : off ? 'App closed' + (a.killed_until ? ' until ' + ksHourMinute(a.killed_until) : '')
       : live ? '' : 'Not playing';
     this._playPause.textContent = s.state === 'playing' ? 'Pause' : 'Play';
@@ -271,12 +271,12 @@ class KidSafeCard extends HTMLElement {
   }
 }
 
-if (!customElements.get('kidsafe-card')) customElements.define('kidsafe-card', KidSafeCard);
+if (!customElements.get('watch-card')) customElements.define('watch-card', WatchCard);
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === 'kidsafe-card')) {
+if (!window.customCards.some((c) => c.type === 'watch-card')) {
   window.customCards.push({
-    type: 'kidsafe-card',
-    name: 'KidSafe Watch',
+    type: 'watch-card',
+    name: 'Watch',
     description: 'What a child is watching, with pause, random video, sleep timer and close the app.',
   });
 }
