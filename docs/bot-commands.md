@@ -6,6 +6,8 @@ Signal has no buttons, so choices come as a **poll** under the message: tap an o
 
 ## Getting Started
 
+The bot talks only to listed admins. Telegram is not supported in Watch.
+
 **New to Watch? Start here.** Send `/setup` and the bot walks you through everything — adding children, setting time limits, importing channels, and configuring Shorts. No need to memorize commands; each step offers reply codes.
 
 | Command | What It Does |
@@ -118,11 +120,11 @@ Home Assistant can do the same from a dashboard: its timer, close-the-app and bo
 
 ## Bedtime mode
 
-Admins only. From bedtime until the morning, the toddler view shows only approved videos with a sleepy word in the title (bed, bedtime, sleep, lullaby, goodnight, vuggevise, god natt and so on). The search page shows the chosen tile's videos that also have one of those words. If no video fits, the sleeping face shows.
+Admins only. From bedtime until the morning, the toddler view shows only approved videos with a sleepy word in the title (bed, bedtime, sleep, lullaby, goodnight, vuggevise, god natt and so on). Morning start is the day's `/time start`, or 06:00. The search page shows the chosen tile's videos that also have one of those words. If no video fits, the sleeping face shows.
 
 | Command | What It Does |
 |---------|-------------|
-| `/bedtime` | Show the time now (London time), the bedtime, and whether bedtime mode is on now |
+| `/bedtime` | Show the time now (in `BRG_TIMEZONE`), the bedtime, and whether bedtime mode is on now |
 | `/bedtime 18:30` | Set bedtime (24-hour clock). 18:30 is the default |
 | `/bedtime off` | Turn bedtime mode off |
 
@@ -186,8 +188,10 @@ Manage child profiles. Each profile has its own PIN, watch history, and time bud
 | `/child` | List child profiles |
 | `/child add <name> [pin]` | Add a new child profile with optional PIN |
 | `/child remove <name>` | Remove a child profile |
-| `/child rename <name>` | Rename a child profile |
-| `/child pin <name>` | Change a child profile's PIN |
+| `/child rename <name> <new>` | Rename a child profile |
+| `/child pin <name> [pin]` | Set or clear a child profile's PIN |
+| `/child toddler <name> on\|off` | Turn the toddler view on or off for the profile |
+| `/child gate <name> <1-5>` | Parent-gate puzzle level for the profile (1 easiest) |
 
 ## Other
 

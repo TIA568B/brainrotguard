@@ -17,6 +17,8 @@
 - [What Is This?](#what-is-this)
 - [Features](#features)
 - [What Watch Adds to BrainRotGuard](#what-watch-adds-to-brainrotguard)
+- [Home Assistant](#home-assistant)
+- [Security tooling](#security-tooling)
 - [Quick Start](#quick-start)
 - [What You'll Need](#what-youll-need)
 - [Documentation](#documentation)
@@ -51,6 +53,10 @@ Kid's Tablet ----> Watch Server ----> Router ----> Signal ----> Parent's Phone
 Works on any screen size — desktop, tablet, and phone:
 
 <img src="docs/screenshots/screenshots-combined.png" alt="Watch on desktop, tablet, and phone — homepage, watch, and activity views" width="900">
+
+The toddler view on a tablet:
+
+<img src="docs/screenshots/tablet-toddler.png" alt="Watch toddler view on a tablet: a grid of picture cards" width="600">
 
 ### Why BrainRotGuard Was Built
 
@@ -128,6 +134,12 @@ A view for children too young to read, turned on per profile with `/child toddle
 - **Parent gate**: settings, search, requests, history and every adult page sit behind a two-step puzzle: a sum, then a word or letter match. A wrong answer starts the puzzle again, and too many wrong answers lock the gate for a few minutes. There are 5 difficulty levels per profile, set with `/child gate <name> <1-5>` and shown on the settings page.
 - **Installable app**: add it to the home screen on iPad or Android and it opens full screen on the toddler view, with an offline screen that has no text.
 
+### Bedtime mode
+- `/bedtime` shows it. `/bedtime 18:30` sets the start (18:30 is the default). `/bedtime off` turns it off. Only admins can use it.
+- From bedtime until the morning, the toddler view shows only approved videos with a sleepy word in the title, such as bed, bedtime, sleep, lullaby or goodnight (English and Norwegian). No match shows the sleeping face.
+- The morning start is the day's schedule start (`/time start`), or 06:00 if none is set. The clock uses `BRG_TIMEZONE`.
+- It works on the home grid, shuffle, channels, search and the play page, and is checked on the server.
+
 ### Signal instead of Telegram
 - Telegram support is removed. Approvals and every admin command go through Signal, using a signal-cli daemon that runs next to the app.
 - Messages come from **ApprovalBot**. Each request is a card with the video thumbnail, a bold title, the channel and length, and a Signal poll: Approve as Educational, Approve as Fun, Deny, allow or block the whole channel. If a poll can't be sent, or polls are turned off with `BRG_SIGNAL_POLLS=0`, you get short reply codes to type instead.
@@ -135,12 +147,35 @@ A view for children too young to read, turned on per profile with `/child toddle
 - `/timer 5m` stops videos in 5 minutes and keeps them off for the rest of the day. `/kill` closes the app for 30 minutes (or `/kill 10m`): every page shows a sleeping face and anything playing stops within seconds. `/timer off` and `/kill off` undo them.
 - `/top` lists the most watched channels and videos for a child over the last 7 days, or `/top 30` and so on.
 - `/update` pulls and deploys the latest version from the chat. A small script on the host runs the update and sends the result back to the chat. See [PROD_RUNBOOK.md](PROD_RUNBOOK.md).
-- Only your own number (Note to Self) or the admin number you set can send commands. Groups and strangers are ignored, replayed messages are dropped and each sender is rate-limited.
+- Use a separate number for the bot. Scripts in `prod/` register it, check the SMS code and make the approvals group (`signal_register.sh`, `signal_make_group.sh`). Linking your own account is possible with `signal_link.sh`, but a separate number keeps your account out of it.
+- Admins are listed in `BRG_SIGNAL_ADMIN`, as phone numbers or as Signal UUIDs for people who hide their number. Messages from anyone else, and from other groups, are ignored. Replayed messages are dropped and each sender is rate-limited.
+- Set `BRG_NOTIFY_BACKEND=none` to run with no chat bot.
+
+### Schedules and time limits
+- `/time` shows today's status. `/time edu 120`, `/time fun 60` and `/time 90` set daily limits. `/time start 8am` and `/time stop 7pm` set the hours. `/time add 30` adds bonus minutes for today. `/time <day> ...` sets a different day.
+- `/timer` and `/kill` stop videos now (see above). The time zone for all of this is `BRG_TIMEZONE`.
 
 ### Hardening
 - PINs are stored as salted scrypt hashes instead of plain text.
 - A strict Content Security Policy with no inline scripts or styles, and secure session cookies.
 - The container runs as a non-root user with all capabilities dropped, and the port listens on localhost only, ready for `tailscale serve` or another HTTPS proxy.
+
+### Home Assistant
+Watch has a token-protected API and a custom integration for Home Assistant: a media player per child, sensors, a sleep timer, a close-the-app switch and a card. Setup and limits are in [docs/home-assistant.md](docs/home-assistant.md).
+- Integration repository: [TIA568B/hawatch](https://github.com/TIA568B/hawatch), installed through HACS. The domain is `watch` and the card is `custom:watch-card`.
+- The token is a Docker secret, named by `BRG_HA_TOKEN_FILE`. With no token the API answers 404.
+
+### Security tooling
+The `security/` folder holds the scans. Each writes reports to `security/reports/`.
+
+| Script | What it does |
+|--------|-------------|
+| `security/run_sca.sh` | Dependency scan (pip-audit, osv-scanner, trivy) |
+| `security/run_sast.sh` | Code scan (semgrep, bandit) and secret scan (gitleaks) on the files and the git history |
+| `security/run_dast.sh` | OWASP ZAP scan of a staging copy. It refuses any other target. A daily job runs it. |
+| `security/upstream_sync.sh` | Merges new BrainRotGuard commits in a temporary branch. Tests and the scans must pass. It never pushes and never deploys. |
+
+`prod/update.sh` runs the SCA and SAST scans first and stops on any critical or high finding. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ### Look
 - The Watch name, logo and a soft mint and lilac palette. Plain wording in the bot and web UI, without emoji on buttons.
@@ -156,7 +191,7 @@ git clone https://github.com/TIA568B/brainrotguard.git watch
 cd watch
 cp .env.example .env
 cp config.example.yaml config.yaml
-# Edit .env (Signal settings: see PROD_RUNBOOK.md)
+# Edit .env: PIN, BRG_TIMEZONE, Signal settings (see docs/setup.md)
 docker compose up -d
 ```
 
@@ -180,7 +215,10 @@ Open `http://<your-server-ip>:8080` on the kid's tablet.
 
 ## Documentation
 
-- **[Setup Guide](docs/setup.md)** — device lockdown and Docker setup (its Telegram steps are out of date: use the Signal section of [PROD_RUNBOOK.md](PROD_RUNBOOK.md))
+- **[Setup Guide](docs/setup.md)** — device lockdown and Docker setup (install, Signal approvals, device lockdown)
+- [Home Assistant](docs/home-assistant.md) — token, API, HACS integration, card, Tailscale problems
+- [Running in production](PROD_RUNBOOK.md) — Signal setup, updates, backups, rollback, scheduled jobs
+- [What was built](CHANGES.md) and [Changelog](CHANGELOG.md)
 - [Configuration Reference](docs/configuration.md) — config.yaml options, environment variables, defaults
 - [Locale Guide](i18n/locales/README.md) — how translations work and how to add a new language
 - [Bot Commands](docs/bot-commands.md) — full command list for ApprovalBot
