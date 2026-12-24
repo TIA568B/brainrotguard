@@ -15,7 +15,7 @@ Full walkthrough for getting Watch running. If you know Docker already, the [Qui
 ## Step 1: Install Watch
 
 ```bash
-git clone https://github.com/TIA568B/brainrotguard.git watch
+git clone https://github.com/TIA568B/watch.git watch
 cd watch
 cp .env.example .env
 cp config.example.yaml config.yaml
@@ -126,16 +126,16 @@ DNS blocking is bypassed by encrypted DNS (DoH), which most browsers enable with
 If you don't want to build from source, you can pull the pre-built image from GitHub Container Registry. It is published by the Docker Publish workflow when a release is made, so it exists only once there is a release. It supports both `amd64` and `arm64` (for example a Raspberry Pi).
 
 ```bash
-docker pull ghcr.io/tia568b/brainrotguard:latest
+docker pull ghcr.io/tia568b/watch:latest
 ```
 
 Then use the example compose file instead of building locally:
 
 ```bash
 # Download config and env templates
-curl -O https://raw.githubusercontent.com/TIA568B/brainrotguard/main/config.example.yaml
-curl -O https://raw.githubusercontent.com/TIA568B/brainrotguard/main/.env.example
-curl -O https://raw.githubusercontent.com/TIA568B/brainrotguard/main/docker-compose.example.yml
+curl -O https://raw.githubusercontent.com/TIA568B/watch/main/config.example.yaml
+curl -O https://raw.githubusercontent.com/TIA568B/watch/main/.env.example
+curl -O https://raw.githubusercontent.com/TIA568B/watch/main/docker-compose.example.yml
 
 # Set up your config
 cp config.example.yaml config.yaml

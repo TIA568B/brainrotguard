@@ -5,7 +5,7 @@ Watch runs directly with Python as well as with Docker Compose.
 **Requires:** Python 3.11 or newer, and a signal-cli daemon if you want approvals (see [setup.md](setup.md#step-2-set-up-approvals)).
 
 ```bash
-git clone https://github.com/TIA568B/brainrotguard.git watch
+git clone https://github.com/TIA568B/watch.git watch
 cd watch
 
 # Install dependencies

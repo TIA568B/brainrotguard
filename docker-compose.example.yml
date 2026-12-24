@@ -1,6 +1,6 @@
 services:
   brainrotguard:
-    image: ghcr.io/tia568b/brainrotguard:latest
+    image: ghcr.io/tia568b/watch:latest
     container_name: brainrotguard
     restart: unless-stopped
     ports:
