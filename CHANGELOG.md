@@ -1,6 +1,9 @@
 # Changelog
 ## Unreleased
 
+**Removed**
+- The Unraid template (`unraid-template.xml`) and the Unraid install guide. Watch is not run on Unraid.
+
 **Changed**
 - Home Assistant integration renamed to Watch (0.2.0). The integration domain is now `watch` (was `kidsafe`), the folder is `custom_components/watch`, services are `watch.*`, and the card is `custom:watch-card` (`watch-card.js`). Nobody had installed it yet, so there is no migration. README and `docs/home-assistant.md` carry the Add to Home Assistant (HACS) and config-flow buttons.
 

@@ -11,7 +11,6 @@ Watch is a fork of [BrainRotGuard](https://github.com/GHJJ123/brainrotguard) by 
 - [Step 4: Make the child profile](#step-4-make-the-child-profile)
 - [Step 5: Lock Down the Kid's Device](#step-5-lock-down-the-kids-device)
 - [Using the Pre-Built Docker Image](#using-the-pre-built-docker-image)
-- [Installing on Unraid](#installing-on-unraid)
 - [Running Without Docker](#running-without-docker)
 - [Optional extras](#optional-extras)
 
@@ -126,7 +125,7 @@ DNS blocking is bypassed by encrypted DNS (DoH), which most browsers enable with
 
 ## Using the Pre-Built Docker Image
 
-If you don't want to build from source, you can pull the pre-built image from GitHub Container Registry. It is published by the Docker Publish workflow when a release is made on this repository, so it exists only once there is a release. It supports both `amd64` and `arm64` (Raspberry Pi, Unraid, etc.).
+If you don't want to build from source, you can pull the pre-built image from GitHub Container Registry. It is published by the Docker Publish workflow when a release is made on this repository, so it exists only once there is a release. It supports both `amd64` and `arm64` (for example a Raspberry Pi).
 
 ```bash
 docker pull ghcr.io/tia568b/brainrotguard:latest
@@ -154,79 +153,6 @@ To update to a new version:
 docker compose -f docker-compose.example.yml pull
 docker compose -f docker-compose.example.yml up -d
 ```
-
-## Installing on Unraid
-
-> The template file still lists two Telegram fields. They are ignored: leave them empty and add the Signal variables as a normal Variable.
-
-### Option A: Template File
-
-Download the template XML to your Unraid flash drive, then use it from the Add Container dropdown:
-
-1. Open an Unraid terminal (or SSH in) and run:
-   ```bash
-   wget -O /boot/config/plugins/dockerMan/templates-user/my-brainrotguard.xml \
-     https://raw.githubusercontent.com/TIA568B/brainrotguard/main/unraid-template.xml
-   ```
-2. Go to **Docker** > **Add Container**
-3. In the **Template** dropdown, select **Watch**
-4. Fill in the Signal variables from [Step 2](#step-2-set-up-approvals) and your time zone
-5. Click **Apply**
-
-### Option B: Manual Install
-
-If you prefer to set up each field yourself:
-
-1. Go to **Docker** > **Add Container**
-2. Fill in the top-level fields:
-
-   | Field | Value |
-   |-------|-------|
-   | **Name** | `Watch` |
-   | **Repository** | `ghcr.io/tia568b/brainrotguard:latest` |
-   | **Icon URL** | `https://raw.githubusercontent.com/TIA568B/brainrotguard/main/web/static/watch-logo.png` |
-   | **WebUI** | `http://[IP]:[PORT:8080]` |
-   | **Network Type** | Bridge |
-
-3. Click **Add another Path, Port, Variable, Label or Device** to add each of the following:
-
-   **Port:**
-
-   | Field | Value |
-   |-------|-------|
-   | Config Type | Port |
-   | Name | `Web UI Port` |
-   | Container Port | `8080` |
-   | Host Port | `8080` |
-
-   **Path (database volume):**
-
-   | Field | Value |
-   |-------|-------|
-   | Config Type | Path |
-   | Name | `Database` |
-   | Container Path | `/app/db` |
-   | Host Path | `/mnt/user/appdata/watch/db` |
-   | Access Mode | Read/Write |
-
-   **Variables (add each one separately):**
-
-   | Name | Key | Value | Required |
-   |------|-----|-------|----------|
-   | Signal account | `BRG_SIGNAL_ACCOUNT` | The bot's number. Needs a signal-cli service next to the container. | For approvals |
-   | Signal admins | `BRG_SIGNAL_ADMIN` | Numbers or Signal UUIDs, comma separated | For approvals |
-   | PIN Code | `BRG_PIN` | PIN to protect the web UI (leave empty to skip) | No |
-   | Base URL | `BRG_BASE_URL` | LAN address for links in chat messages (e.g. `http://192.168.1.50:8080`) | No |
-   | Daily Watch Limit | `BRG_DAILY_LIMIT_MINUTES` | Minutes per day, 0 = unlimited (default: 120) | No |
-   | Timezone | `BRG_TIMEZONE` | e.g. `America/New_York`, `Europe/London` | No |
-
-4. Click **Apply**
-
-The container will pull the image and start. Open `http://<your-unraid-ip>:8080` on the kid's tablet.
-
-### Updating
-
-When a new image is pushed, Unraid shows an update notification in the Docker tab. Click the container icon and select **Update** to pull the latest version.
 
 ## Running Without Docker
 
