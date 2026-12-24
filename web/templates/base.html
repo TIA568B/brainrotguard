@@ -94,6 +94,20 @@
         document.documentElement.classList.toggle("display-standalone", !!standalone);
         document.documentElement.dataset.displayMode = standalone ? "standalone" : "browser";
 
+        // "Back to toddler mode": lock with a background POST, then open /toddler directly.
+        // iPad home-screen apps can drop the page change that follows a form POST redirect.
+        var backForm = document.querySelector(".toddler-back-form");
+        if (backForm && window.fetch) {
+            backForm.addEventListener("submit", function (ev) {
+                ev.preventDefault();
+                var go = function () { window.location.replace("/toddler"); };
+                fetch(backForm.action, {method: "POST", body: new FormData(backForm),
+                                        credentials: "same-origin", redirect: "manual"})
+                    .then(go, go);
+                setTimeout(go, 3000);
+            });
+        }
+
         var canRegisterWorker = "serviceWorker" in navigator
             && (window.isSecureContext || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
         if (canRegisterWorker) {
