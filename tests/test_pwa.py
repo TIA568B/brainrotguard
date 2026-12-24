@@ -102,7 +102,7 @@ def test_toddler_pages_have_way_home_and_no_new_windows(store):
         assert "target=" not in h, path
         assert "window.open" not in h, path
         if path != "/toddler":
-            assert 'href="/toddler"' in h, path
+            assert 'href="/toddler?new=1"' in h, path
     js = (static_dir / "toddler-player.js").read_text()
     assert "window.open" not in js and "_blank" not in js
 

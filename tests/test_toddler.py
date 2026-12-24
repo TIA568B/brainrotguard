@@ -519,6 +519,16 @@ def test_shuffle_puts_videos_not_on_screen_first(store):
     assert "Secret" not in json.dumps(c.get("/toddler/shuffle").json())
 
 
+def test_home_button_link_loads_a_new_set(store, monkeypatch):
+    import web.routers.toddler as toddler
+    _fill(store, 8)
+    c = _client(store)
+    monkeypatch.setattr(toddler.random, "sample", lambda videos, k: list(reversed(videos))[:k])
+    order = lambda url: re.findall(r'data-vid="([^"]+)"', c.get(url).text)
+    usual = order("/toddler")
+    assert len(usual) == 8 and order("/toddler?new=1") == usual[::-1]
+
+
 def test_shuffle_respects_bedtime_and_needs_a_toddler_profile(store):
     from data.child_store import ChildStore
     _fill(store, 2)

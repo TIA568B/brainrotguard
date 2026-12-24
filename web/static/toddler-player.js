@@ -304,11 +304,8 @@
         open(a.getAttribute('data-vid'), state() === 'closed');
     });
 
-    // The player's home button steps back to wherever the video was opened from.
-    home.addEventListener('click', function (e) {
-        e.preventDefault();
-        if (history.state && history.state.tp) history.back(); else close();
-    });
+    // The house in the player: always the main screen, wherever the video was opened from.
+    home.addEventListener('click', function (e) { e.preventDefault(); goHome(); });
 
     // ---- Browsing: home grid, the channel list, one channel ----
     // Drawn on this page, not loaded as new pages, so every video still plays in the one player.
@@ -483,11 +480,13 @@
     chanBtn.addEventListener('click', function (e) { e.preventDefault(); go('channels'); });
     if (searchBtn) searchBtn.addEventListener('click', function (e) { e.preventDefault(); go('search'); });
 
-    // The button under the home grid: swap in videos not on screen yet, in a new order.
-    var shuffleBtn = document.getElementById('tb-shuffle');
-    if (shuffleBtn) shuffleBtn.addEventListener('click', function () {
-        if (shuffleBtn.getAttribute('aria-busy') === 'true') return;
-        shuffleBtn.setAttribute('aria-busy', 'true');
+    // Fill the home grid with videos not on it yet, in a new order.
+    var shuffleBtn = document.getElementById('tb-shuffle');      // not there when the grid is empty
+    var shuffling = false;
+    function newVideos(scroll) {
+        if (shuffling) return;
+        shuffling = true;
+        if (shuffleBtn) shuffleBtn.setAttribute('aria-busy', 'true');
         var seen = Array.prototype.map.call(homeGrid.querySelectorAll('a.tcard[data-vid]'),
                                             function (a) { return a.getAttribute('data-vid'); });
         fetch('/toddler/shuffle?seen=' + encodeURIComponent(seen.join(',')), {credentials: 'same-origin'})
@@ -498,17 +497,24 @@
                 if (!videos.length) return;
                 while (homeGrid.firstChild) homeGrid.removeChild(homeGrid.firstChild);
                 videos.forEach(function (v, i) { homeGrid.appendChild(card(v, i)); });
-                window.scrollTo({top: 0, behavior: 'smooth'});
+                if (scroll) window.scrollTo({top: 0, behavior: 'smooth'});
             })
             .catch(function () {})
-            .then(function () { shuffleBtn.removeAttribute('aria-busy'); });
-    });
-    // The house in the top bar goes all the way back to the home grid.
-    backBtn.addEventListener('click', function (e) {
-        e.preventDefault();
+            .then(function () {
+                shuffling = false;
+                if (shuffleBtn) shuffleBtn.removeAttribute('aria-busy');
+            });
+    }
+    if (shuffleBtn) shuffleBtn.addEventListener('click', function () { newVideos(true); });
+
+    // Every house button: all the way back to the home grid, with new videos on it.
+    function goHome() {
+        close();
         var depth = (history.state && history.state.depth) || 0;
-        if (depth > 0) history.go(-depth); else showView(null);
-    });
+        if (depth > 0) history.go(-depth); else showView(null);      // popstate draws the home grid
+        newVideos(false);
+    }
+    backBtn.addEventListener('click', function (e) { e.preventDefault(); goHome(); });
     viewGrid.addEventListener('click', function (e) {
         var t = e.target.closest && e.target.closest('a.tterm[data-term]');
         if (t) {

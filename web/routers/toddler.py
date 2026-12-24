@@ -104,7 +104,7 @@ def _budget_left(state, cs, video: dict) -> tuple[bool, int]:
 
 
 @router.get("/toddler", response_class=HTMLResponse)
-async def toddler_home(request: Request, v: str = ""):
+async def toddler_home(request: Request, v: str = "", new: str = ""):
     profile = _profile(request)
     if not profile or not profile.get("toddler_mode"):
         return RedirectResponse(url="/", status_code=303)
@@ -113,6 +113,8 @@ async def toddler_home(request: Request, v: str = ""):
     gate.close_gate(request.session)
     cs = get_child_store(request)
     videos, asleep = playable_videos(request.app.state, cs)
+    if new:      # the Home button on the gate and settings pages: a new set of videos
+        videos = random.sample(videos, len(videos))
     return templates.TemplateResponse(request, "toddler_home.html", {
         **base_ctx(request),
         "videos": videos[:MAX_TILES],
