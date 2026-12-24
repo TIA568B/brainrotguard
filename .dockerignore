@@ -18,11 +18,7 @@ LICENSE
 homeassistant/
 
 # Secrets, backups and local state: never in an image layer (F-01)
-prod/.env*
-prod/secrets/
-prod/backups/
-prod/requests/
-prod/logs/
+prod/
 security/reports/
 security/state/
 security/.venv/
