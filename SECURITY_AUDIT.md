@@ -1,7 +1,7 @@
 # Security audit: brainrotguard (Watch base)
 
 Date: 2026-12-19. Commit audited: `65e3cc77ec95c8a323b799d894398dfbb7d79467` (v1.33.0).
-Source: https://github.com/TIA568B/brainrotguard, cloned to `/home/dc/KidSafe`.
+Source: https://github.com/TIA568B/watch, cloned to `/home/dc/KidSafe`.
 The repo's code was never run on the host. It ran only inside Docker (staging copy, scanners).
 
 ## TRUST VERDICT: TRUST WITH FIXES
@@ -11,7 +11,7 @@ There are real gaps to fix before it guards children's data: plaintext PINs, no 
 Do not expose it to the internet until fixes 1 to 4 below are done.
 
 Reasons:
-1. The fork `TIA568B/brainrotguard` has the same HEAD commit as upstream `GHJJ123/brainrotguard` (checked with `git ls-remote`). No extra commits were added by the fork owner.
+1. The fork `TIA568B/watch` has the same HEAD commit as upstream `GHJJ123/brainrotguard` (checked with `git ls-remote`). No extra commits were added by the fork owner.
 2. 291 commits, 7 author names. Most are the upstream owner's AI-assisted commits ("Claude Code"). No obfuscation, no `eval`/`exec`/`os.system`/`subprocess`/base64 blobs in app code.
 3. gitleaks scanned all 262 reachable commits: no secrets.
 4. SCA found 0 known vulnerabilities in 44 pinned Python packages (pip-audit, osv-scanner, trivy).

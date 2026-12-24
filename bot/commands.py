@@ -219,7 +219,7 @@ class CommandsMixin:
             return
         from version import __version__
         help_link = self.tr("[Full command reference]({url})\n",
-                            url="https://github.com/TIA568B/brainrotguard/blob/main/docs/bot-commands.md")
+                            url="https://github.com/TIA568B/watch/blob/main/docs/bot-commands.md")
         await update.effective_message.reply_text(_md(
             self.tr(
                 "**{app_name} v{version}**\n\n"

@@ -13,7 +13,7 @@ Only the latest release receives security updates. Upgrade to the latest version
 
 **Do not open a public issue for security vulnerabilities.**
 
-Instead, please report them privately via [GitHub Security Advisories](https://github.com/TIA568B/brainrotguard/security/advisories/new).
+Instead, please report them privately via [GitHub Security Advisories](https://github.com/TIA568B/watch/security/advisories/new).
 
 Include:
 - Description of the vulnerability

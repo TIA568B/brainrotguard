@@ -1,6 +1,6 @@
 # Watch for Home Assistant
 
-See what a child is watching in [Watch](https://github.com/TIA568B/brainrotguard) from Home Assistant, and control it: pause or play, a random video, a sleep timer, close the app. You get a media player tile per child, sensors, buttons, services and a Lovelace card.
+See what a child is watching in [Watch](https://github.com/TIA568B/watch) from Home Assistant, and control it: pause or play, a random video, a sleep timer, close the app. You get a media player tile per child, sensors, buttons, services and a Lovelace card.
 
 This is a **local polling** integration. It talks to your own Watch server over your home network or Tailscale. Do not expose that API to the internet.
 
@@ -32,7 +32,7 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))" > secrets/ha_token
 chmod 600 secrets/ha_token
 ```
 
-In the Watch `docker-compose.yml`, enable the `ha_token` secret and `BRG_HA_TOKEN_FILE=/run/secrets/ha_token`, make the file readable by the container user, and restart. Without a token the API answers 404. The details are in the [Watch guide](https://github.com/TIA568B/brainrotguard/blob/main/docs/home-assistant.md).
+In the Watch `docker-compose.yml`, enable the `ha_token` secret and `BRG_HA_TOKEN_FILE=/run/secrets/ha_token`, make the file readable by the container user, and restart. Without a token the API answers 404. The details are in the [Watch guide](https://github.com/TIA568B/watch/blob/main/docs/home-assistant.md).
 
 ## Add the integration
 

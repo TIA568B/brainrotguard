@@ -168,7 +168,7 @@ The `security/` folder holds the scans. Each writes reports to `security/reports
 > **Prerequisites:** [Docker](https://docs.docker.com/get-docker/) and a phone number for the bot's Signal account. Signal setup (signal-cli, linking, the approvals group) is in [PROD_RUNBOOK.md](PROD_RUNBOOK.md#signal-approvals-and-admin-branch-kidsafe-signal). New to this? The **[full setup guide](docs/setup.md)** walks through everything step by step.
 
 ```bash
-git clone https://github.com/TIA568B/brainrotguard.git watch
+git clone https://github.com/TIA568B/watch.git watch
 cd watch
 cp .env.example .env
 cp config.example.yaml config.yaml
