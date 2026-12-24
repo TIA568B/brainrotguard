@@ -25,6 +25,8 @@ def bump(c, sev, n=1):
 def sca():
     c = zero()
     pa = load(R / "sca/pip-audit.json")
+    if pa is None or load(R / "sca/trivy-fs.json") is None:   # a missing report = the scan did not run: never "clean"
+        bump(c, "HIGH")
     for d in (pa or {}).get("dependencies", []):
         for v in d.get("vulns", []):
             bump(c, "HIGH")  # pip-audit has no severity; count as high (conservative)

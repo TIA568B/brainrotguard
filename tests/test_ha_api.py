@@ -142,11 +142,12 @@ def test_throttle_window_expires(ha, monkeypatch):
     assert get_state(ha).status_code == 200
 
 
-def test_throttle_is_per_client_address(ha):
-    for _ in range(10):
-        ha.get("/api/ha/state", headers={"Authorization": "Bearer nope", "X-Forwarded-For": "10.0.0.9"})
-    assert ha.get("/api/ha/state", headers={**AUTH, "X-Forwarded-For": "10.0.0.8"}).status_code == 200
-    assert ha.get("/api/ha/state", headers={**AUTH, "X-Forwarded-For": "10.0.0.9"}).status_code == 429
+def test_throttle_ignores_spoofed_forwarded_for(ha):
+    """A client cannot dodge the failure throttle by rotating X-Forwarded-For (the peer address is the key)."""
+    for i in range(10):
+        ha.get("/api/ha/state", headers={"Authorization": "Bearer nope", "X-Forwarded-For": f"10.0.0.{i}"})
+    assert ha.get("/api/ha/state", headers={**AUTH, "X-Forwarded-For": "10.0.1.1"}).status_code == 429
+    assert ha.get("/api/ha/state", headers={**AUTH, "X-Real-IP": "10.0.1.2"}).status_code == 429
 
 
 def test_works_while_kill_is_on_and_with_pin_and_no_session(ha, store):

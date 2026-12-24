@@ -372,36 +372,42 @@ class TestPageLoads:
 
 
 class TestLimiterKey:
-    def test_prefers_forwarded_for_header(self):
-        request = StarletteRequest({
-            "type": "http",
-            "headers": [
-                (b"x-forwarded-for", b"203.0.113.10, 10.0.0.1"),
-                (b"x-real-ip", b"198.51.100.7"),
-            ],
-            "client": ("127.0.0.1", 1234),
-        })
-        assert _rate_limit_key(request) == "203.0.113.10"
+    def _req(self, headers, client=("127.0.0.1", 1234)):
+        return StarletteRequest({"type": "http", "headers": headers, "client": client})
 
-    def test_falls_back_to_real_ip_and_client(self):
-        request = StarletteRequest({
-            "type": "http",
-            "headers": [(b"x-real-ip", b"198.51.100.7")],
-            "client": ("127.0.0.1", 1234),
-        })
-        assert _rate_limit_key(request) == "198.51.100.7"
-
-        request = StarletteRequest({
-            "type": "http",
-            "headers": [],
-            "client": ("127.0.0.1", 1234),
-        })
+    def test_ignores_spoofed_forwarded_headers(self):
+        request = self._req([
+            (b"x-forwarded-for", b"203.0.113.10, 10.0.0.1"),
+            (b"x-real-ip", b"198.51.100.7"),
+        ])
         assert _rate_limit_key(request) == "127.0.0.1"
 
+    def test_rotating_header_does_not_change_key(self):
+        keys = {_rate_limit_key(self._req([(b"x-forwarded-for", f"192.0.2.{i}".encode())]))
+                for i in range(20)}
+        assert keys == {"127.0.0.1"}
 
-# ---------------------------------------------------------------------------
-# Login flow
-# ---------------------------------------------------------------------------
+    def test_uses_peer_address(self):
+        assert _rate_limit_key(self._req([], ("198.51.100.9", 1))) == "198.51.100.9"
+
+    def test_uvicorn_trusts_header_only_from_allowed_proxy(self):
+        import asyncio
+        from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+        async def run(peer, allow):
+            seen = {}
+
+            async def app(scope, receive, send):
+                seen["client"] = scope["client"][0]
+
+            scope = {"type": "http", "client": (peer, 1),
+                     "headers": [(b"x-forwarded-for", b"203.0.113.50")]}
+            await ProxyHeadersMiddleware(app, trusted_hosts=allow)(scope, None, None)
+            return seen["client"]
+
+        assert asyncio.run(run("172.31.40.1", "172.31.40.1")) == "203.0.113.50"
+        assert asyncio.run(run("10.9.9.9", "172.31.40.1")) == "10.9.9.9"
+
 
 class TestLoginFlow:
     def test_wrong_pin_shows_error(self, client):

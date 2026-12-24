@@ -8,13 +8,34 @@ cd "$REPO_DIR"
 OLD_IMG="$(docker inspect -f '{{.Image}}' kidsafe-prod 2>/dev/null || true)"
 [ -n "$OLD_IMG" ] && docker tag "$OLD_IMG" kidsafe-prod:rollback
 if git rev-parse --abbrev-ref @{u} >/dev/null 2>&1; then git pull --ff-only; else echo "no upstream for this branch: skipping git pull"; fi
-"$REPO_DIR/security/run_sca.sh" >/dev/null 2>&1 || true
-"$REPO_DIR/security/run_sast.sh" >/dev/null 2>&1 || true
-python3 - "$REPO_DIR/security/reports/summary.json" <<'PY' || { echo "GATE FAILED: critical/high findings. Not deploying."; exit 1; }
-import json,sys
-c=json.load(open(sys.argv[1]))["counts"]
-bad={k:c[k]["critical"]+c[k]["high"] for k in ("sca","sast")}
-print("gate counts (critical+high):",bad); sys.exit(1 if any(bad.values()) else 0)
+# Gate fails closed: a scanner that exits non-zero, or a summary that is missing, older than this
+# scan run, or lacks counts, stops the deploy. The old summary is removed so it can never be reused.
+SUMMARY="$REPO_DIR/security/reports/summary.json"
+SCAN_START="$(date +%s)"
+rm -f "$SUMMARY"
+for S in run_sca.sh run_sast.sh; do
+  "$REPO_DIR/security/$S" >/dev/null 2>&1 || { echo "GATE FAILED: scanner $S failed. Not deploying."; exit 1; }
+done
+python3 - "$SUMMARY" "$SCAN_START" <<'PY' || { echo "GATE FAILED: critical/high findings, or no fresh complete report. Not deploying."; exit 1; }
+import json, os, sys
+path, start = sys.argv[1], int(sys.argv[2])
+try:
+    r = json.load(open(path))
+    c = r["counts"]
+    bad = {k: int(c[k]["critical"]) + int(c[k]["high"]) for k in ("sca", "sast")}
+    stamps = [r["updated_at"], r["last_run"]["sca"], r["last_run"]["sast"]]
+except Exception as e:
+    print("GATE FAILED: report missing or incomplete (%s)" % type(e).__name__); sys.exit(1)
+print("report updated_at:", r["updated_at"])
+if os.path.getmtime(path) < start:
+    print("GATE FAILED: report is older than this scan run"); sys.exit(1)
+from datetime import datetime
+try:
+    if any(datetime.fromisoformat(t).timestamp() < start - 1 for t in stamps):
+        print("GATE FAILED: report timestamps are older than this scan run"); sys.exit(1)
+except Exception:
+    print("GATE FAILED: report timestamps unreadable"); sys.exit(1)
+print("gate counts (critical+high):", bad); sys.exit(1 if any(bad.values()) else 0)
 PY
 DC build
 DC up -d
