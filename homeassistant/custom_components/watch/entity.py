@@ -13,21 +13,21 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import KidSafeCoordinator
+from .coordinator import WatchCoordinator
 
 
-class KidSafeServerEntity(CoordinatorEntity[KidSafeCoordinator]):
-    """An entity of the KidSafe server itself (timer, kill, pending requests, bedtime)."""
+class WatchServerEntity(CoordinatorEntity[WatchCoordinator]):
+    """An entity of the Watch server itself (timer, kill, pending requests, bedtime)."""
 
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator: KidSafeCoordinator, key: str) -> None:
+    def __init__(self, coordinator: WatchCoordinator, key: str) -> None:
         super().__init__(coordinator)
         entry_id = coordinator.config_entry.entry_id
         self._attr_unique_id = f"{entry_id}_server_{key}"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{entry_id}_server")}, name="KidSafe Watch",
-            manufacturer="KidSafe", model="Server",
+            identifiers={(DOMAIN, f"{entry_id}_server")}, name="Watch",
+            manufacturer="Watch", model="Server",
         )
 
     @property
@@ -35,12 +35,12 @@ class KidSafeServerEntity(CoordinatorEntity[KidSafeCoordinator]):
         return self.coordinator.data or {}
 
 
-class KidSafeProfileEntity(CoordinatorEntity[KidSafeCoordinator]):
+class WatchProfileEntity(CoordinatorEntity[WatchCoordinator]):
     """An entity of one child profile."""
 
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator: KidSafeCoordinator, profile_id: str, key: str) -> None:
+    def __init__(self, coordinator: WatchCoordinator, profile_id: str, key: str) -> None:
         super().__init__(coordinator)
         self.profile_id = profile_id
         entry_id = coordinator.config_entry.entry_id
@@ -48,7 +48,7 @@ class KidSafeProfileEntity(CoordinatorEntity[KidSafeCoordinator]):
         name = coordinator.profiles.get(profile_id, {}).get("name", profile_id)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{entry_id}_{profile_id}")}, name=name,
-            manufacturer="KidSafe", model="Profile",
+            manufacturer="Watch", model="Profile",
             via_device=(DOMAIN, f"{entry_id}_server"),
         )
 
@@ -65,10 +65,10 @@ def setup_profile_entities(
     entry: ConfigEntry,
     hass: HomeAssistant,
     async_add_entities: AddEntitiesCallback,
-    factory: Callable[[KidSafeCoordinator, str], list[Entity]],
+    factory: Callable[[WatchCoordinator, str], list[Entity]],
 ) -> None:
     """Add `factory(coordinator, profile_id)` entities now and for every profile that appears later."""
-    coordinator: KidSafeCoordinator = entry.runtime_data
+    coordinator: WatchCoordinator = entry.runtime_data
     known: set[str] = set()
 
     def _add() -> None:

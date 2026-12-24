@@ -52,7 +52,7 @@ async def test_device_per_profile(hass, entry, mock_api):
     await setup_entry(hass, entry, mock_api)
     reg = dr.async_get(hass)
     names = {d.name for d in dr.async_entries_for_config_entry(reg, entry.entry_id)}
-    assert names == {"Kid", "KidSafe Watch"}
+    assert names == {"Kid", "Watch"}
 
 
 @pytest.mark.parametrize("service,command", [("media_pause", "pause"), ("media_play", "play"),
@@ -74,11 +74,11 @@ async def test_command_error_shows_the_servers_reason(hass, entry, mock_api):
 async def test_add_bonus_minutes_service(hass, entry, mock_api):
     await setup_entry(hass, entry, mock_api)
     mock_api.post(COMMAND_URL, json={"ok": True, "bonus_minutes_today": 15})
-    await hass.services.async_call("kidsafe", "add_bonus_minutes", {ATTR_ENTITY_ID: ENTITY, "minutes": 15},
+    await hass.services.async_call("watch", "add_bonus_minutes", {ATTR_ENTITY_ID: ENTITY, "minutes": 15},
                                    blocking=True)
     assert mock_api.mock_calls[-1][2] == {"command": "bonus_minutes", "profile": "kid", "minutes": 15}
     with pytest.raises(vol.Invalid):
-        await hass.services.async_call("kidsafe", "add_bonus_minutes", {ATTR_ENTITY_ID: ENTITY, "minutes": 999},
+        await hass.services.async_call("watch", "add_bonus_minutes", {ATTR_ENTITY_ID: ENTITY, "minutes": 999},
                                        blocking=True)
 
 

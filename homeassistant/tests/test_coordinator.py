@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from custom_components.kidsafe.const import POLL_IDLE, POLL_PLAYING
+from custom_components.watch.const import POLL_IDLE, POLL_PLAYING
 
 from .conftest import COMMAND_URL, make_state, serve, setup_entry
 

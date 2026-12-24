@@ -2,19 +2,19 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect to KidSafe Watch",
-        "description": "Enter the address of your KidSafe server and the Home Assistant token. The token is the file you made with the Docker secret (see the README).",
+        "title": "Connect to Watch",
+        "description": "Enter the address of your Watch server and the Home Assistant token. The token is the file you made with the Docker secret (see the README).",
         "data": {
           "url": "Server address",
           "token": "Token",
           "verify_ssl": "Verify the TLS certificate"
         },
         "data_description": {
-          "url": "The address of your KidSafe server, with the port if it is not the default."
+          "url": "The address of your Watch server, with the port if it is not the default."
         }
       },
       "reauth_confirm": {
-        "title": "The KidSafe token was refused",
+        "title": "The Watch token was refused",
         "description": "Enter the new token for {url}.",
         "data": {
           "token": "Token"
@@ -46,7 +46,7 @@
     },
     "kill": {
       "name": "Close the app",
-      "description": "Close KidSafe for every child. Same as /kill in chat.",
+      "description": "Close Watch for every child. Same as /kill in chat.",
       "fields": {
         "minutes": {"name": "Minutes", "description": "1 to 1440. Default 30."}
       }

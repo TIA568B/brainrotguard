@@ -12,7 +12,7 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from .api import KidSafeApi, KidSafeAuthError, KidSafeConnectionError, KidSafeDisabledError
+from .api import WatchApi, WatchAuthError, WatchConnectionError, WatchDisabledError
 from .const import CONF_TOKEN, CONF_URL, CONF_VERIFY_SSL, DOMAIN
 
 TOKEN_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -35,19 +35,19 @@ def _unique_id(url: str) -> str:
 
 async def _check(hass, url: str, token: str, verify_ssl: bool) -> str | None:
     """None when the server answers with this token, else the error key."""
-    api = KidSafeApi(async_get_clientsession(hass, verify_ssl=verify_ssl), url, token)
+    api = WatchApi(async_get_clientsession(hass, verify_ssl=verify_ssl), url, token)
     try:
         await api.get_state()
-    except KidSafeAuthError:
+    except WatchAuthError:
         return "invalid_auth"
-    except KidSafeDisabledError:
+    except WatchDisabledError:
         return "api_disabled"
-    except KidSafeConnectionError:
+    except WatchConnectionError:
         return "cannot_connect"
     return None
 
 
-class KidSafeConfigFlow(ConfigFlow, domain=DOMAIN):
+class WatchConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -65,7 +65,7 @@ class KidSafeConfigFlow(ConfigFlow, domain=DOMAIN):
                     errors["base"] = error
                 else:
                     return self.async_create_entry(
-                        title=f"KidSafe ({_unique_id(url)})",
+                        title=f"Watch ({_unique_id(url)})",
                         data={CONF_URL: url, CONF_TOKEN: user_input[CONF_TOKEN].strip(),
                               CONF_VERIFY_SSL: user_input[CONF_VERIFY_SSL]},
                     )

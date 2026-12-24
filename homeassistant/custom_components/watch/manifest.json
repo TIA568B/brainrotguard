@@ -1,6 +1,6 @@
 {
-  "domain": "kidsafe",
-  "name": "KidSafe Watch",
+  "domain": "watch",
+  "name": "Watch",
   "codeowners": ["@TIA568B"],
   "config_flow": true,
   "dependencies": ["frontend", "http"],
@@ -9,5 +9,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/TIA568B/hawatch/issues",
   "requirements": [],
-  "version": "0.1.1"
+  "version": "0.2.0"
 }

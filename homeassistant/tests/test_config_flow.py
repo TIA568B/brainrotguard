@@ -4,7 +4,7 @@ import aiohttp
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.kidsafe.const import CONF_TOKEN, CONF_URL, CONF_VERIFY_SSL, DOMAIN
+from custom_components.watch.const import CONF_TOKEN, CONF_URL, CONF_VERIFY_SSL, DOMAIN
 
 from .conftest import TOKEN, URL, serve
 
@@ -27,7 +27,7 @@ async def test_success(hass, mock_api):
     result = await _submit(hass, await _start(hass), url=URL + "/")
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {CONF_URL: URL, CONF_TOKEN: TOKEN, CONF_VERIFY_SSL: True}
-    assert result["result"].unique_id == "kidsafe.test:8080"
+    assert result["result"].unique_id == "watch.test:8080"
 
 
 async def test_errors_then_recovery(hass, mock_api):
@@ -43,7 +43,7 @@ async def test_errors_then_recovery(hass, mock_api):
 
 
 async def test_bad_url(hass):
-    result = await _submit(hass, await _start(hass), url="kidsafe.test")
+    result = await _submit(hass, await _start(hass), url="watch.test")
     assert result["errors"] == {CONF_URL: "invalid_url"}
 
 

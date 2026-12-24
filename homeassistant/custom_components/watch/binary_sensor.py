@@ -7,18 +7,18 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .entity import KidSafeServerEntity
+from .entity import WatchServerEntity
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = entry.runtime_data
     async_add_entities([
-        KidSafeFlag(coordinator, "bedtime_mode", "bedtime_mode"),
-        KidSafeFlag(coordinator, "killed", "app_closed"),
+        WatchFlag(coordinator, "bedtime_mode", "bedtime_mode"),
+        WatchFlag(coordinator, "killed", "app_closed"),
     ])
 
 
-class KidSafeFlag(KidSafeServerEntity, BinarySensorEntity):
+class WatchFlag(WatchServerEntity, BinarySensorEntity):
     def __init__(self, coordinator, field: str, translation_key: str) -> None:
         super().__init__(coordinator, translation_key)
         self._field = field
