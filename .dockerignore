@@ -16,3 +16,19 @@ deploy.sh
 docker-compose*.yml
 LICENSE
 homeassistant/
+
+# Secrets, backups and local state: never in an image layer (F-01)
+prod/
+security/reports/
+security/state/
+security/.venv/
+security/staging/
+signal/
+**/*.db
+**/*.db-*
+**/*.tgz
+**/*.pem
+**/*.key
+.kiro/
+graphify-out/
+data/*.db

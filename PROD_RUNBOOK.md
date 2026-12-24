@@ -53,7 +53,13 @@ Undo: `tailscale serve --https=10000 off`. The existing serve entries on `:443` 
 
 ### Backups
 - `prod/backup.sh` runs the SQLite backup API inside the container (consistent while running), checks `integrity_check`, copies the result to `prod/backups/videos-<stamp>.db` (mode 600, folder 700, gitignored), and keeps the newest 14.
+- `backup.sh` stops signal-cli for a few seconds and restarts it from an exit trap, even if the copy fails. `prod/status.sh` exits non-zero (the health cron alerts) when signal-cli is not running and healthy.
 - Backups sit on the same disk as the volume. Copy them off this machine if a disk loss matters to you.
+
+### Image contents and scan gate
+- `.dockerignore` keeps all of `prod/` (env, secrets, backups, requests, logs), `security/reports/`, `security/state/`, `*.db`, `*.tgz`, `.kiro/` and `graphify-out/` out of the image. Check: `docker run --rm --entrypoint sh kidsafe-prod:local -c 'ls -la /app/prod'`.
+- `prod/update.sh` deletes the old `summary.json`, runs both scanners, and stops with `GATE FAILED` if a scanner exits non-zero, the report is missing, older than the run or lacks counts, or any critical/high finding exists. The log shows the report's `updated_at`.
+- Rate limits (PIN login, HA token failures) key on the peer address after uvicorn's proxy handling (`BRG_FORWARDED_ALLOW_IPS`). The app never reads `X-Forwarded-For` itself.
 
 ### Restore
 `prod/restore.sh <file>`:

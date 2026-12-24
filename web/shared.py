@@ -21,15 +21,13 @@ templates = Jinja2Templates(directory=str(templates_dir))
 
 
 def _rate_limit_key(request: Request) -> str:
-    """Prefer proxy-forwarded client IPs when present."""
-    forwarded_for = request.headers.get("x-forwarded-for", "")
-    if forwarded_for:
-        client_ip = forwarded_for.split(",", 1)[0].strip()
-        if client_ip:
-            return client_ip
-    real_ip = request.headers.get("x-real-ip", "").strip()
-    if real_ip:
-        return real_ip
+    """Trusted client address: the peer after uvicorn's proxy-headers handling.
+
+    uvicorn rewrites request.client from X-Forwarded-For only when the direct peer is in
+    BRG_FORWARDED_ALLOW_IPS. We never read X-Forwarded-For / X-Real-IP ourselves, so a client
+    cannot pick its own key. shortcut: if every client arrives through one trusted proxy that
+    sends no usable header, they all share that proxy's address (one limit per proxy).
+    """
     return get_remote_address(request)
 
 

@@ -19,9 +19,10 @@ echo "backup ok: $OUT"
 # Private: mode 600 in the 700 backups dir, never committed. Encrypt any copy that leaves this machine.
 if docker volume inspect kidsafe-prod-signal >/dev/null 2>&1; then
   SOUT="$BACKUPS/signal-$TS.tgz"; WAS_RUNNING="$(docker inspect -f '{{.State.Running}}' kidsafe-signal 2>/dev/null || echo false)"
-  [ "$WAS_RUNNING" = true ] && docker stop -t 10 kidsafe-signal >/dev/null
+  # Always bring signal-cli back, on success, error or signal (a manual stop is not undone by Docker's restart policy).
+  if [ "$WAS_RUNNING" = true ]; then trap 'docker start kidsafe-signal >/dev/null 2>&1 || true' EXIT; docker stop -t 10 kidsafe-signal >/dev/null; fi
   ( umask 077; docker run --rm --network none -v kidsafe-prod-signal:/d:ro alpine tar czf - -C /d . > "$SOUT" )
-  [ "$WAS_RUNNING" = true ] && docker start kidsafe-signal >/dev/null
+  if [ "$WAS_RUNNING" = true ]; then docker start kidsafe-signal >/dev/null; trap - EXIT; fi
   chmod 600 "$SOUT"
   ls -1t "$BACKUPS"/signal-*.tgz 2>/dev/null | tail -n +15 | xargs -r rm -f
   echo "signal backup ok: $SOUT"
