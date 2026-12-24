@@ -6,7 +6,7 @@ Signal has no buttons, so choices come as a **poll** under the message: tap an o
 
 ## Getting Started
 
-The bot talks only to listed admins. Telegram is not supported in Watch.
+The bot talks only to listed admins.
 
 **New to Watch? Start here.** Send `/setup` and the bot walks you through everything — adding children, setting time limits, importing channels, and configuring Shorts. No need to memorize commands; each step offers reply codes.
 
@@ -81,7 +81,7 @@ Playback is blocked outside the start/stop window. The child can still browse an
 
 ## Time Limits
 
-You can either set separate limits per category (edu vs fun) or a single combined limit — not both. Setting a category limit auto-clears the global limit, and vice versa.
+Use either separate limits per category (edu and fun) or a single combined limit. Setting a category limit auto-clears the global limit, and vice versa.
 
 | Command | What It Does |
 |---------|-------------|
@@ -199,4 +199,4 @@ Manage child profiles. Each profile has its own PIN, watch history, and time bud
 |---------|-------------|
 | `/help` | Show all available commands |
 | `/changelog` | Show what's new in the latest version |
-| `/update` | Ask the server to run `prod/update.sh` (backup, pull, scans, rebuild, redeploy). The result is sent to the chat when it finishes. Needs the host runner; see `PROD_RUNBOOK.md`. |
+| `/update` | Ask the server to run `prod/update.sh` (backup, pull, scans, rebuild, redeploy). The result is sent to the chat when it finishes. Needs the host runner; see [PROD_RUNBOOK.md](../PROD_RUNBOOK.md#update-from-chat-update). |

@@ -2,7 +2,6 @@
 
 ## The bot doesn't respond to commands
 
-- Watch uses Signal. Telegram settings (`BRG_BOT_TOKEN`, `BRG_ADMIN_CHAT_ID`) are ignored.
 - Check the log for "Signal bot started". "Signal not configured" means `BRG_SIGNAL_ACCOUNT` is empty.
 - Check `BRG_NOTIFY_BACKEND` is `signal` (or unset), not `none`.
 - Check the sender is in `BRG_SIGNAL_ADMIN`. A person who hides their number needs their Signal UUID there. Anyone else, and any other group, is ignored without a reply.
