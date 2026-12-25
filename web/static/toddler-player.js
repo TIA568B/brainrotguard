@@ -386,10 +386,19 @@
         a.href = '/toddler';
         a.setAttribute('data-term', term.id);
         a.setAttribute('aria-label', term.label || '');
-        var emoji = document.createElement('span');
-        emoji.className = 'tterm-emoji';
+        var emoji;
+        if (term.image && /^\/static\/search\/[a-z0-9-]+\.png$/.test(term.image)) {
+            emoji = document.createElement('img');
+            emoji.className = 'tterm-img';
+            emoji.src = term.image;
+            emoji.alt = '';
+            emoji.draggable = false;
+        } else {
+            emoji = document.createElement('span');
+            emoji.className = 'tterm-emoji';
+            emoji.textContent = term.emoji || '';
+        }
         emoji.setAttribute('aria-hidden', 'true');
-        emoji.textContent = term.emoji || '';
         var word = document.createElement('span');
         word.className = 'tterm-word';
         word.textContent = term.label || '';

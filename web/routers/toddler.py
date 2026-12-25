@@ -208,7 +208,7 @@ async def toddler_search(request: Request):
     if asleep:
         return JSONResponse({"sleep": True})
     locale = normalize_locale(getattr(request.app.state, "locale", "en"))
-    return JSONResponse({"terms": [{"id": s.id, "emoji": s.emoji, "label": t(locale, s.label)}
+    return JSONResponse({"terms": [{"id": s.id, "emoji": s.emoji, "image": s.image, "label": t(locale, s.label)}
                                    for s in SEARCH_TERMS]})
 
 
