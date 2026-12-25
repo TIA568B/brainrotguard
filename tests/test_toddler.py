@@ -716,3 +716,13 @@ def test_search_grid_is_twelve_tiles_by_design():
     css = (__import__("pathlib").Path(__file__).resolve().parent.parent / "web/static/toddler.css").read_text()
     assert re.search(r"\.tsearch \{[^}]*--cols: 3; --rows: 4;", css)
     assert re.search(r"landscape\) \{ \.tsearch \{ --cols: 4; --rows: 3; \}", css)
+
+
+def test_search_term_images_exist_and_are_served_from_static():
+    from pathlib import Path
+    from web.search_terms import SEARCH_TERMS, term_by_id
+    assert term_by_id("sandpit").image == "/static/search/sandpit.png"
+    for t in SEARCH_TERMS:
+        if t.image:
+            assert t.image.startswith("/static/search/") and t.image.endswith(".png")
+            assert (Path("web") / t.image.lstrip("/")).is_file()

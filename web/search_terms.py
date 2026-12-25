@@ -10,6 +10,7 @@ class SearchTerm:
     emoji: str                # "🐶"
     label: str                # i18n key shown under the emoji: "Dog"
     words: tuple[str, ...]    # matching words, English and Norwegian
+    image: str = ""           # optional picture under /static/search/, shown instead of the emoji
 
 
 SEARCH_TERMS: tuple[SearchTerm, ...] = (
@@ -31,7 +32,8 @@ SEARCH_TERMS: tuple[SearchTerm, ...] = (
     SearchTerm("swimming", "🏊", "Swimming", ("swimming", "swim", "pool", "svømming", "svømme", "basseng")),
     SearchTerm("splash", "💦", "Splash", ("splash", "puddle", "puddles", "plask", "sølepytt")),
     SearchTerm("vegan", "🥦", "Vegan", ("vegan", "plant-based", "veggie", "veggies", "vegansk")),
-    SearchTerm("sandpit", "🪣", "Sandpit", ("sandpit", "sandbox", "sand pit", "sandkasse")),
+    SearchTerm("sandpit", "🪣", "Sandpit", ("sandpit", "sandbox", "sand pit", "sandkasse"),
+               image="/static/search/sandpit.png"),
     SearchTerm("beach", "🏖️", "Beach", ("beach", "seaside", "strand", "stranden")),
     SearchTerm("bath", "🛁", "Bath", ("bath", "bathtime", "bath time", "bad", "badetid")),
 )

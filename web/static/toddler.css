@@ -61,6 +61,7 @@ body[data-view="channels"] .tbtn-chan, body[data-view="search"] .tbtn-search { v
     transition: transform .12s ease-out; }
 .tterm:active { transform: scale(0.95); }
 .tterm-emoji { font-size: 14vmin; line-height: 1; }
+.tterm-img { width: 16vmin; height: 16vmin; object-fit: contain; pointer-events: none; }
 .tterm-word { font-size: 5vmin; font-weight: 700; }
 .tsearch-more { position: fixed; left: 50%; bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
     width: 14vmin; height: 14vmin; padding: 0; border: 0; border-radius: 50%; background: #ffd60a; font-size: 8vmin;
