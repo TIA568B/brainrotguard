@@ -31,6 +31,9 @@ SEARCH_TERMS: tuple[SearchTerm, ...] = (
     SearchTerm("swimming", "🏊", "Swimming", ("swimming", "swim", "pool", "svømming", "svømme", "basseng")),
     SearchTerm("splash", "💦", "Splash", ("splash", "puddle", "puddles", "plask", "sølepytt")),
     SearchTerm("vegan", "🥦", "Vegan", ("vegan", "plant-based", "veggie", "veggies", "vegansk")),
+    SearchTerm("sandpit", "🪣", "Sandpit", ("sandpit", "sandbox", "sand pit", "sandkasse")),
+    SearchTerm("beach", "🏖️", "Beach", ("beach", "seaside", "strand", "stranden")),
+    SearchTerm("bath", "🛁", "Bath", ("bath", "bathtime", "bath time", "bad", "badetid")),
 )
 
 _ID_RE = re.compile(r"[a-z0-9-]+")

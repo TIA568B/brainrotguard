@@ -568,8 +568,9 @@ def test_search_terms_are_the_twelve_in_order():
         ("nature", "🌳"), ("nursery", "🧸"), ("school", "🏫"), ("park", "🛝"),
         ("pig", "🐷"), ("bed", "🛏️"), ("doctor", "🩺"),
         ("monkey", "🐵"), ("dentist", "🦷"), ("potty", "🚽"), ("swimming", "🏊"),
-        ("splash", "💦"), ("vegan", "🥦")]
-    assert len({t.id for t in SEARCH_TERMS}) == 18
+        ("splash", "💦"), ("vegan", "🥦"),
+        ("sandpit", "🪣"), ("beach", "🏖️"), ("bath", "🛁")]
+    assert len({t.id for t in SEARCH_TERMS}) == 21
     assert term_by_id("dog").label == "Dog" and term_by_id("nope") is None
 
 
@@ -601,6 +602,10 @@ def test_search_terms_are_the_twelve_in_order():
     ("swimming", {"title": "Let's swim in the pool"}, True),
     ("splash", {"title": "Jumping in puddles"}, True),
     ("vegan", {"title": "Vegan snacks for kids"}, True),
+    ("sandpit", {"title": "Digging in the sandpit"}, True),
+    ("beach", {"title": "A day at the beach"}, True),
+    ("bath", {"title": "Bath time song"}, True),
+    ("bath", {"title": "Batman cartoon"}, False),
 ])
 def test_search_match_rules(term, video, hit):
     from web.search_terms import matches, term_by_id
@@ -612,11 +617,12 @@ def test_search_terms_are_listed_in_order_and_translated(store):
     d = c.get("/toddler/search").json()
     assert [(t["id"], t["emoji"], t["label"]) for t in d["terms"]][:3] == [
         ("dog", "🐶", "Dog"), ("baby", "👶", "Baby"), ("cat", "🐱", "Cat")]
-    assert len(d["terms"]) == 18
+    assert len(d["terms"]) == 21
     c.app.state.locale = "nb"
     assert [t["label"] for t in c.get("/toddler/search").json()["terms"]] == [
         "Hund", "Baby", "Katt", "Buss", "Bil", "Natur", "Barnehage", "Skole", "Park",
-        "Gris", "Seng", "Lege", "Ape", "Tannlege", "Potte", "Svømming", "Plask", "Vegansk"]
+        "Gris", "Seng", "Lege", "Ape", "Tannlege", "Potte", "Svømming", "Plask", "Vegansk",
+        "Sandkasse", "Strand", "Bad"]
 
 
 def test_search_endpoints_need_a_toddler_profile_and_a_known_term(store):
