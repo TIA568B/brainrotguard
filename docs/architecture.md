@@ -79,7 +79,7 @@ The chat backend is chosen by `BRG_NOTIFY_BACKEND`: `signal` (default) or `none`
 A profile in toddler mode (`/child toddler <name> on`) gets `/toddler` as its home.
 - Cards come from `playable_videos()` in `web/playback.py`. It applies time limits, spent categories, the schedule, `/timer`, `/kill` and bedtime mode. The same function feeds the home grid, shuffle, channels, search and the play page, so the rules are enforced on the server, not in JavaScript.
 - One player page (`web/static/toddler-player.js`) stays loaded for the visit. Every Home button returns to the main grid and loads a new set of videos; the tablet's back gesture steps back one screen.
-- Search is a fixed set of 21 emoji tiles (`web/search_terms.py`), 12 per screen.
+- Search is a fixed set of 23 emoji tiles (`web/search_terms.py`), 12 per screen.
 - The parent gate (`web/gate.py`) guards every adult page. It asks a sum, then a word or letter match, at level 1 to 5. Gate state is in memory.
 - `web/static/service-worker.js` and `offline.html` give the installable app and its offline screen. The toddler files are never cached by the service worker.
 

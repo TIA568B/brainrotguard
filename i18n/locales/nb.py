@@ -315,6 +315,8 @@ TRANSLATIONS: dict[str, str] = {
     "Sandpit": "Sandkasse",
     "Beach": "Strand",
     "Bath": "Bad",
+    "Horse": "Hest",
+    "Sea horse": "Sjøhest",
     "0 channels": "0 kanaler",
     "disabled": "deaktivert",
     "enabled": "aktivert",
