@@ -728,6 +728,7 @@ def test_search_term_images_exist_and_are_served_from_static():
     from pathlib import Path
     from web.search_terms import SEARCH_TERMS, term_by_id
     assert term_by_id("sandpit").image == "/static/search/sandpit.png"
+    assert term_by_id("seahorse").image == "/static/search/seahorse.png"
     for t in SEARCH_TERMS:
         if t.image:
             assert t.image.startswith("/static/search/") and t.image.endswith(".png")
