@@ -37,8 +37,9 @@ SEARCH_TERMS: tuple[SearchTerm, ...] = (
     SearchTerm("beach", "🏖️", "Beach", ("beach", "seaside", "strand", "stranden")),
     SearchTerm("bath", "🛁", "Bath", ("bath", "bathtime", "bath time", "bad", "badetid")),
     SearchTerm("horse", "🐴", "Horse", ("horse", "pony", "ponies", "hest", "hester", "ponni")),
-    # There is no sea horse emoji, so the tile uses a fish until a picture is added.
-    SearchTerm("seahorse", "🐠", "Sea horse", ("seahorse", "sea horse", "sjøhest", "sjøhester")),
+    # There is no sea horse emoji: the tile shows a picture, with a fish as the fallback.
+    SearchTerm("seahorse", "🐠", "Sea horse", ("seahorse", "sea horse", "sjøhest", "sjøhester"),
+               image="/static/search/seahorse.png"),
 )
 
 _ID_RE = re.compile(r"[a-z0-9-]+")
